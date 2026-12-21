@@ -41,10 +41,10 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:paddingBottom="6dp">
-        <Button android:id="@+id/tabMeter" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:text="Fénymérő" android:textSize="11sp" />
-        <Button android:id="@+id/tabCal" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Kalibráció" android:textSize="11sp" />
-        <Button android:id="@+id/tabGatt" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="4dp" android:text="BT / GATT" android:textSize="11sp" />
-        <Button android:id="@+id/tabTerm" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Terminál" android:textSize="11sp" />
+        <Button android:id="@+id/tabMeter" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:paddingLeft="4dp" android:paddingRight="4dp" android:text="Fénymérő" android:textSize="11sp" />
+        <Button android:id="@+id/tabCal" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingLeft="4dp" android:paddingRight="4dp" android:text="Kalibr." android:textSize="11sp" />
+        <Button android:id="@+id/tabGatt" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingLeft="4dp" android:paddingRight="4dp" android:text="BT/GATT" android:textSize="11sp" />
+        <Button android:id="@+id/tabTerm" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingLeft="4dp" android:paddingRight="4dp" android:text="Terminál" android:textSize="11sp" />
     </LinearLayout>
 
     <!-- TAB 1: ELO FENYMERO -->
@@ -179,11 +179,37 @@
             android:textSize="12sp"
             android:text="FSC-BT630 ellenőrzőlista: Pin 5 (TRAN) = GND (Throughput), 115200 bps, PIC TX -> BT Pin 2 (RX), PIC RX -> BT Pin 1 (TX), 3.3V szint." />
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingTop="4dp">
+            <EditText
+                android:id="@+id/etDirectMac"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="monospace"
+                android:textSize="13sp"
+                android:singleLine="true"
+                android:hint="MAC (pl. CB:3B:AA:E0:86:1D)"
+                android:text="CB:3B:AA:E0:86:1D" />
+            <Button
+                android:id="@+id/btnDirectConnect"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginStart="6dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="Direkt MAC" />
+        </LinearLayout>
+
         <TextView
             android:id="@+id/tvByteCounters"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingTop="6dp"
+            android:paddingTop="4dp"
             android:textColor="#D1D5DB"
             android:fontFamily="monospace"
             android:text="RX: 0 B | TX: 0 B" />
@@ -192,7 +218,7 @@
             android:id="@+id/cbWriteNoRsp"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Write Without Response (ha támogatott)"
+            android:text="Write Without Response (0xFFF2 WNR)"
             android:checked="true" />
 
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="BLE eszközök (érintsd a csatlakozáshoz):" android:textColor="#9CA3AF" />
@@ -213,7 +239,7 @@
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
             <CheckBox android:id="@+id/cbHex" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="HEX nézet" />
-            <Button android:id="@+id/btnTermClear" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_marginStart="8dp" android:text="Törlés" />
+            <Button android:id="@+id/btnTermClear" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_marginStart="8dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingTop="0dp" android:paddingBottom="0dp" android:text="Törlés" />
             <Spinner android:id="@+id/spEol" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" />
         </LinearLayout>
 

@@ -1,6 +1,7 @@
 package hu.leicar4.bt
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -29,6 +30,7 @@ class MainActivity : AppCompatActivity() {
     private var rxTotalBytes = 0L
     private var txTotalBytes = 0L
     private var pingSentMs = 0L
+    private var pendingDirectMac: String? = null
 
     private lateinit var tvConnStatus: TextView
     private lateinit var tvShutterBig: TextView
@@ -41,12 +43,26 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cbHex: CheckBox
     private lateinit var cbWriteNoRsp: CheckBox
     private lateinit var spEol: Spinner
+    private lateinit var etDirectMac: EditText
+
+    private val prefs by lazy { getSharedPreferences("leica_r4_bt", Context.MODE_PRIVATE) }
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { res ->
-        if (res.values.all { it }) ble.startScan()
-        else appendTerm("SYS", "Hiányzó BLE engedély!")
+        val denied = res.filterValues { !it }.keys
+        if (denied.isNotEmpty()) {
+            appendTerm("SYS", "Hiányzó engedély(ek): ${denied.joinToString()}")
+        }
+        val mac = pendingDirectMac
+        pendingDirectMac = null
+        if (mac != null) {
+            if (hasConnectPermission()) {
+                ble.connectByMac(mac)
+            }
+        } else if (hasScanPermission()) {
+            startScanWithGpsHint()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +80,10 @@ class MainActivity : AppCompatActivity() {
         cbHex = findViewById(R.id.cbHex)
         cbWriteNoRsp = findViewById(R.id.cbWriteNoRsp)
         spEol = findViewById(R.id.spEol)
+        etDirectMac = findViewById(R.id.etDirectMac)
+
+        val savedMac = prefs.getString("last_mac", "CB:3B:AA:E0:86:1D") ?: "CB:3B:AA:E0:86:1D"
+        etDirectMac.setText(savedMac)
 
         spEol.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("CRLF", "LF", "CR", "Nincs"))
 
@@ -71,7 +91,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<ListView>(R.id.lvDevices).apply {
             adapter = deviceAdapter
             setOnItemClickListener { _, _, pos, _ ->
-                ble.connect(devices[pos].device)
+                if (pos in devices.indices) {
+                    val item = devices[pos]
+                    saveMac(item.address)
+                    ble.connectBle(item.device)
+                }
             }
         }
 
@@ -79,11 +103,15 @@ class MainActivity : AppCompatActivity() {
         findViewById<ListView>(R.id.lvChars).apply {
             adapter = charAdapter
             setOnItemClickListener { _, _, pos, _ ->
-                ble.selectTxChar(gattChars[pos])
-                cbWriteNoRsp.isChecked = ble.useWriteNoResponse
+                if (pos in gattChars.indices) {
+                    ble.selectTxChar(gattChars[pos])
+                    cbWriteNoRsp.isChecked = ble.useWriteNoResponse
+                }
             }
             setOnItemLongClickListener { _, _, pos, _ ->
-                ble.selectRxChar(gattChars[pos])
+                if (pos in gattChars.indices) {
+                    ble.selectRxChar(gattChars[pos])
+                }
                 true
             }
         }
@@ -91,12 +119,28 @@ class MainActivity : AppCompatActivity() {
         ble = BleManager(
             context = this,
             onState = { text, _ -> tvConnStatus.text = text },
-            onScanDevice = { item ->
-                val idx = devices.indexOfFirst { it.address == item.address }
-                if (idx >= 0) devices[idx] = item else devices.add(item)
-                devices.sortByDescending { it.rssi }
+            onScanDevice = { incoming ->
+                val idx = devices.indexOfFirst { it.address == incoming.address }
+                if (idx >= 0) {
+                    val prev = devices[idx]
+                    val mergedName = if (incoming.name.startsWith("(") && !prev.name.startsWith("(")) prev.name else incoming.name
+                    devices[idx] = incoming.copy(name = mergedName)
+                } else {
+                    devices.add(incoming)
+                }
+                val targetMac = etDirectMac.text.toString().trim()
+                devices.sortWith(
+                    compareByDescending<BleDeviceItem> {
+                        it.address.equals(targetMac, ignoreCase = true) ||
+                            it.name.contains("Feasy", true) ||
+                            it.name.contains("FSC", true) ||
+                            it.name.contains("Leica", true)
+                    }.thenByDescending { it.rssi }
+                )
                 deviceAdapter.clear()
-                deviceAdapter.addAll(devices.map { "${it.name}  (${it.rssi} dBm)\n${it.address}" })
+                deviceAdapter.addAll(devices.map { d ->
+                    "${d.name}  (${d.rssi} dBm)\n${d.address}"
+                })
             },
             onGattChars = { list, rx, tx ->
                 gattChars.clear()
@@ -119,6 +163,12 @@ class MainActivity : AppCompatActivity() {
         setupControls()
     }
 
+    private fun saveMac(mac: String) {
+        val clean = mac.trim().uppercase(Locale.US)
+        etDirectMac.setText(clean)
+        prefs.edit().putString("last_mac", clean).apply()
+    }
+
     private fun setupTabs() {
         val panels = listOf(
             findViewById<View>(R.id.panelMeter),
@@ -139,7 +189,18 @@ class MainActivity : AppCompatActivity() {
             devices.clear()
             deviceAdapter.clear()
             findViewById<Button>(R.id.tabGatt).performClick()
-            ensurePermsAndScan()
+            pendingDirectMac = null
+            ensurePermsAndRun()
+        }
+        findViewById<Button>(R.id.btnDirectConnect).setOnClickListener {
+            val mac = etDirectMac.text.toString().trim().uppercase(Locale.US)
+            saveMac(mac)
+            if (hasConnectPermission()) {
+                ble.connectByMac(mac)
+            } else {
+                pendingDirectMac = mac
+                ensurePermsAndRun()
+            }
         }
         findViewById<Button>(R.id.btnDisconnect).setOnClickListener { ble.disconnect() }
         cbWriteNoRsp.setOnCheckedChangeListener { _, checked -> ble.useWriteNoResponse = checked }
@@ -195,16 +256,46 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnTermClear).setOnClickListener { tvTerminal.text = "" }
     }
 
-    private fun ensurePermsAndScan() {
+    private fun hasScanPermission(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+    } else {
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun hasConnectPermission(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
+
+    private fun ensurePermsAndRun() {
         val needed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+            arrayOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            )
         } else {
             arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
         val missing = needed.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
-        if (missing.isEmpty()) ble.startScan() else permLauncher.launch(missing.toTypedArray())
+        if (missing.isEmpty()) {
+            val mac = pendingDirectMac
+            pendingDirectMac = null
+            if (mac != null) ble.connectByMac(mac) else startScanWithGpsHint()
+        } else {
+            permLauncher.launch(missing.toTypedArray())
+        }
+    }
+
+    private fun startScanWithGpsHint() {
+        if (!ble.isLocationEnabled()) {
+            Toast.makeText(this, "Kapcsold be a Helymeghatározást (GPS) a BLE kereséshez!", Toast.LENGTH_LONG).show()
+        }
+        ble.startScan()
     }
 
     private fun sendCmd(cmd: String) {
@@ -343,7 +434,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateCounters() {
-        tvByteCounters.text = "RX: $rxTotalBytes B | TX: $txTotalBytes B | MTU payload: ${ble.mtuPayload} B"
+        tvByteCounters.text = "RX: $rxTotalBytes B | TX: $txTotalBytes B | BLE MTU=${ble.mtuPayload}"
     }
 
     private fun appendTerm(tag: String, msg: String) {
@@ -358,7 +449,7 @@ class MainActivity : AppCompatActivity() {
     private fun toHex(b: ByteArray) = b.joinToString(" ") { "%02X".format(it) }
 
     override fun onDestroy() {
-        ble.disconnect()
+        ble.release()
         super.onDestroy()
     }
 }

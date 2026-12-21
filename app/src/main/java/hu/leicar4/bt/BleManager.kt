@@ -6,12 +6,19 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
+import android.location.LocationManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import java.util.Locale
 import java.util.UUID
 
-data class BleDeviceItem(val name: String, val address: String, val rssi: Int, val device: BluetoothDevice)
+data class BleDeviceItem(
+    val name: String,
+    val address: String,
+    val rssi: Int,
+    val device: BluetoothDevice
+)
 
 data class GattCharItem(
     val serviceUuid: UUID,
@@ -31,7 +38,9 @@ data class GattCharItem(
             if (canWrite) add("WR")
             if (canWriteNoRsp) add("WNR")
         }.joinToString("/")
-        return "${charUuid.toString().substring(4, 8).uppercase()} [$flags]"
+        val svcShort = serviceUuid.toString().substring(4, 8).uppercase(Locale.US)
+        val chrShort = charUuid.toString().substring(4, 8).uppercase(Locale.US)
+        return "$svcShort/$chrShort [$flags]"
     }
 }
 
@@ -47,8 +56,10 @@ class BleManager(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val btManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     private val adapter: BluetoothAdapter? get() = btManager.adapter
+
     private var gatt: BluetoothGatt? = null
-    private var scanning = false
+    private var bleScanning = false
+    private var servicesRequested = false
 
     var rxChar: BluetoothGattCharacteristic? = null
     var txChar: BluetoothGattCharacteristic? = null
@@ -57,44 +68,132 @@ class BleManager(
         private set
 
     private val cccdUuid = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
-
-    private val scanCb = object : ScanCallback() {
-        override fun onScanResult(callbackType: Int, result: ScanResult) {
-            val dev = result.device ?: return
-            val name = dev.name ?: result.scanRecord?.deviceName ?: "(Névtelen)"
-            mainHandler.post { onScanDevice(BleDeviceItem(name, dev.address, result.rssi, dev)) }
+    private val stopScanRunnable = Runnable { stopScan() }
+    private val mtuFallbackRunnable = Runnable {
+        val g = gatt
+        if (g != null && !servicesRequested) {
+            servicesRequested = true
+            onSysLog("MTU időtúllépés, szolgáltatások keresése alapértelmezett MTU-val...")
+            g.discoverServices()
         }
     }
 
-    fun startScan(durationMs: Long = 8000L) {
-        val scanner = adapter?.bluetoothLeScanner
-        if (scanner == null || adapter?.isEnabled != true) {
+    private val bleScanCb = object : ScanCallback() {
+        override fun onScanResult(callbackType: Int, result: ScanResult) {
+            handleScanResult(result)
+        }
+
+        override fun onBatchScanResults(results: MutableList<ScanResult>) {
+            for (r in results) handleScanResult(r)
+        }
+
+        override fun onScanFailed(errorCode: Int) {
+            mainHandler.post {
+                bleScanning = false
+                onSysLog("BLE keresés hiba (errorCode=$errorCode)")
+            }
+        }
+    }
+
+    private fun handleScanResult(result: ScanResult) {
+        val dev = result.device ?: return
+        val name = dev.name ?: result.scanRecord?.deviceName ?: "(Névtelen)"
+        mainHandler.post {
+            onScanDevice(BleDeviceItem(name, dev.address, result.rssi, dev))
+        }
+    }
+
+    fun isLocationEnabled(): Boolean {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return true
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            lm.isLocationEnabled
+        } else {
+            @Suppress("DEPRECATION")
+            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        }
+    }
+
+    fun startScan(durationMs: Long = 10000L) {
+        val adp = adapter
+        if (adp == null || !adp.isEnabled) {
             onSysLog("Bluetooth kikapcsolva vagy nem elérhető")
             return
         }
+        if (!isLocationEnabled()) {
+            onSysLog("FIGYELEM: Helymeghatározás (GPS) ki van kapcsolva — BLE kereséshez kapcsold be!")
+        }
+
         stopScan()
-        scanning = true
-        val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-        scanner.startScan(null, settings, scanCb)
-        onSysLog("BLE keresés indítva...")
-        mainHandler.postDelayed({ stopScan() }, durationMs)
+        try {
+            if (adp.isDiscovering) adp.cancelDiscovery()
+        } catch (_: Exception) {}
+
+        val scanner = adp.bluetoothLeScanner
+        if (scanner == null) {
+            onSysLog("BLE szkenner nem elérhető")
+            return
+        }
+
+        try {
+            bleScanning = true
+            val settings = ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .build()
+            scanner.startScan(null, settings, bleScanCb)
+            onSysLog("Tiszta BLE keresés indítva (10s)...")
+            mainHandler.removeCallbacks(stopScanRunnable)
+            mainHandler.postDelayed(stopScanRunnable, durationMs)
+        } catch (e: Exception) {
+            bleScanning = false
+            onSysLog("BLE keresés indítási hiba: ${e.message}")
+        }
     }
 
     fun stopScan() {
-        if (!scanning) return
-        scanning = false
-        try { adapter?.bluetoothLeScanner?.stopScan(scanCb) } catch (_: Exception) {}
+        mainHandler.removeCallbacks(stopScanRunnable)
+        if (!bleScanning) return
+        bleScanning = false
+        try {
+            adapter?.bluetoothLeScanner?.stopScan(bleScanCb)
+        } catch (_: Exception) {}
         onSysLog("BLE keresés leállítva")
     }
 
-    fun connect(device: BluetoothDevice) {
+    fun connectByMac(rawMac: String): Boolean {
+        val adp = adapter
+        if (adp == null || !adp.isEnabled) {
+            onSysLog("Bluetooth kikapcsolva vagy nem elérhető")
+            return false
+        }
+        val mac = rawMac.trim().uppercase(Locale.US)
+        if (!BluetoothAdapter.checkBluetoothAddress(mac)) {
+            onSysLog("Érvénytelen MAC cím: $mac (pl. CB:3B:AA:E0:86:1D)")
+            return false
+        }
+        return try {
+            val dev = adp.getRemoteDevice(mac)
+            connectBle(dev)
+            true
+        } catch (e: Exception) {
+            onSysLog("Direkt MAC hiba: ${e.message}")
+            false
+        }
+    }
+
+    fun connectBle(device: BluetoothDevice) {
         stopScan()
         disconnect()
-        onState("Csatlakozás: ${device.name ?: device.address}...", false)
+        servicesRequested = false
+        val label = device.name ?: device.address
+        onState("BLE csatlakozás: $label...", false)
+        onSysLog("BLE GATT csatlakozás: $label [${device.address}]")
         gatt = device.connectGatt(context, false, gattCb, BluetoothDevice.TRANSPORT_LE)
     }
 
     fun disconnect() {
+        mainHandler.removeCallbacks(mtuFallbackRunnable)
+        servicesRequested = false
         rxChar = null
         txChar = null
         mtuPayload = 20
@@ -106,6 +205,11 @@ class BleManager(
         onState("Nincs csatlakozva", false)
     }
 
+    fun release() {
+        stopScan()
+        disconnect()
+    }
+
     fun selectRxChar(item: GattCharItem) {
         rxChar = item.characteristic
         enableNotify(item.characteristic)
@@ -113,12 +217,15 @@ class BleManager(
 
     fun selectTxChar(item: GattCharItem) {
         txChar = item.characteristic
-        useWriteNoResponse = item.canWriteNoRsp && !item.canWrite
+        useWriteNoResponse = item.canWriteNoRsp
         onSysLog("TX csatorna: ${item.shortLabel()} (WNR=$useWriteNoResponse)")
     }
 
     fun send(data: ByteArray): Boolean {
-        val g = gatt ?: return false
+        val g = gatt ?: run {
+            onSysLog("HIBA: Nincs aktív BLE kapcsolat!")
+            return false
+        }
         val c = txChar ?: run {
             onSysLog("HIBA: Nincs kiválasztott TX (Write) karakterisztika!")
             return false
@@ -172,19 +279,29 @@ class BleManager(
             @Suppress("DEPRECATION")
             g.writeDescriptor(desc)
         }
-        onSysLog("RX Notify engedélyezése: ${ch.uuid.toString().substring(4, 8).uppercase()}")
+        onSysLog("RX Notify engedélyezése: ${ch.uuid.toString().substring(4, 8).uppercase(Locale.US)}")
     }
 
     private val gattCb = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             mainHandler.post {
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    onState("Csatlakozva (${g.device.name ?: g.device.address})", true)
+                    val label = g.device.name ?: g.device.address
+                    onState("BLE: $label", true)
                     onSysLog("GATT csatlakozva (status=$status), MTU kérés...")
-                    g.requestMtu(185)
+                    servicesRequested = false
+                    mainHandler.removeCallbacks(mtuFallbackRunnable)
+                    mainHandler.postDelayed(mtuFallbackRunnable, 1500L)
+                    if (!g.requestMtu(185)) {
+                        mainHandler.removeCallbacks(mtuFallbackRunnable)
+                        servicesRequested = true
+                        g.discoverServices()
+                    }
                 } else {
+                    mainHandler.removeCallbacks(mtuFallbackRunnable)
+                    servicesRequested = false
                     onState("Kapcsolat bontva (status=$status)", false)
-                    onSysLog("Kapcsolat bontva (status=$status)")
+                    onSysLog("BLE kapcsolat bontva (status=$status)")
                     rxChar = null
                     txChar = null
                 }
@@ -192,11 +309,15 @@ class BleManager(
         }
 
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+            mainHandler.removeCallbacks(mtuFallbackRunnable)
             mtuPayload = (mtu - 3).coerceIn(20, 244)
             mainHandler.post {
-                onSysLog("MTU=$mtu (payload=$mtuPayload B), szolgáltatások keresése...")
+                onSysLog("MTU=$mtu (payload=$mtuPayload B, status=$status), szolgáltatások keresése...")
             }
-            g.discoverServices()
+            if (!servicesRequested) {
+                servicesRequested = true
+                g.discoverServices()
+            }
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
@@ -209,12 +330,20 @@ class BleManager(
                     }
                 }
             }
-            val autoRx = found.firstOrNull { it.charUuid.toString().contains("fff1", true) && it.canNotify }
+
+            // Pontos Feasycom FSC-BT630 prioritas: 0xFFF0 szolgaltatas -> 0xFFF1 (Notify), 0xFFF2 (Write/WNR)
+            val autoRx = found.firstOrNull {
+                it.serviceUuid.toString().contains("fff0", true) &&
+                    it.charUuid.toString().contains("fff1", true) && it.canNotify
+            } ?: found.firstOrNull { it.charUuid.toString().contains("fff1", true) && it.canNotify }
                 ?: found.firstOrNull { it.charUuid.toString().contains("ffe1", true) && it.canNotify }
                 ?: found.firstOrNull { it.canNotify || it.canIndicate }
 
-            val autoTx = found.firstOrNull { it.charUuid.toString().contains("fff2", true) && (it.canWrite || it.canWriteNoRsp) }
-                ?: found.firstOrNull { it.charUuid.toString().contains("ffe1", true) && (it.canWrite || it.canWriteNoRsp) }
+            val autoTx = found.firstOrNull {
+                it.serviceUuid.toString().contains("fff0", true) &&
+                    it.charUuid.toString().contains("fff2", true) && (it.canWriteNoRsp || it.canWrite)
+            } ?: found.firstOrNull { it.charUuid.toString().contains("fff2", true) && (it.canWriteNoRsp || it.canWrite) }
+                ?: found.firstOrNull { it.charUuid.toString().contains("ffe1", true) && (it.canWriteNoRsp || it.canWrite) }
                 ?: found.firstOrNull { it.canWriteNoRsp || it.canWrite }
 
             mainHandler.post {
@@ -228,6 +357,18 @@ class BleManager(
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
             mainHandler.post {
                 onSysLog("CCCD Notify írás: ${if (status == BluetoothGatt.GATT_SUCCESS) "OK" else "HIBA ($status)"}")
+            }
+        }
+
+        override fun onCharacteristicWrite(
+            g: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+            status: Int
+        ) {
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                mainHandler.post {
+                    onSysLog("BLE TX válasz hiba (status=$status)")
+                }
             }
         }
 
