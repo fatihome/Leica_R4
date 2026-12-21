@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#121316"
+    android:padding="10dp">
+
+    <!-- Felso allapotsav -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="6dp">
+        <TextView
+            android:id="@+id/tvConnStatus"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Nincs csatlakozva"
+            android:textColor="#E5E7EB"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+        <Button
+            android:id="@+id/btnScan"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:text="Keresés" />
+        <Button
+            android:id="@+id/btnDisconnect"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:layout_marginStart="6dp"
+            android:text="Bont" />
+    </LinearLayout>
+
+    <!-- Tab valaszto sav -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingBottom="6dp">
+        <Button android:id="@+id/tabMeter" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:text="Fénymérő" android:textSize="11sp" />
+        <Button android:id="@+id/tabCal" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Kalibráció" android:textSize="11sp" />
+        <Button android:id="@+id/tabGatt" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="4dp" android:text="BT / GATT" android:textSize="11sp" />
+        <Button android:id="@+id/tabTerm" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Terminál" android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- TAB 1: ELO FENYMERO -->
+    <ScrollView
+        android:id="@+id/panelMeter"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvShutterBig"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="#1D1F24"
+                android:padding="14dp"
+                android:text="---"
+                android:textColor="#EF4444"
+                android:textSize="34sp"
+                android:textStyle="bold"
+                android:gravity="center" />
+
+            <TextView
+                android:id="@+id/tvTelemetry"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="#1D1F24"
+                android:padding="12dp"
+                android:fontFamily="monospace"
+                android:textColor="#D1D5DB"
+                android:textSize="13sp"
+                android:text="Várakozás a Leica R4 telemetriára..." />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+                <Button android:id="@+id/btnPing" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="PING teszt" />
+                <Button android:id="@+id/btnStat" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:text="STAT" />
+                <Button android:id="@+id/btnShot" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:text="SHOT" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvPingResult"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="#34D399"
+                android:textSize="13sp"
+                android:text="PING: -" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- TAB 2: KALIBRACIO & EEPROM -->
+    <ScrollView
+        android:id="@+id/panelCal"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Fénymérés mód (MEAS_MODE)"
+                android:textColor="#9CA3AF" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/btnMode0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="0: AN6" android:textSize="11sp" />
+                <Button android:id="@+id/btnMode1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:text="1: Kondi Fix" android:textSize="11sp" />
+                <Button android:id="@+id/btnMode2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:text="2: Kondi Auto" android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                <EditText android:id="@+id/etCapCal" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="C (50=0.0EV)" android:inputType="number" android:text="50" />
+                <EditText android:id="@+id/etCapMs" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="T (ms 1-250)" android:inputType="number" android:text="50" />
+                <EditText android:id="@+id/etEvOff" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="O (EV off)" android:inputType="number" android:text="10" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+                <EditText android:id="@+id/etIsoCal" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="I (ISO off)" android:inputType="number" android:text="50" />
+                <EditText android:id="@+id/etRekCal" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="R (Rek off)" android:inputType="number" android:text="50" />
+                <EditText android:id="@+id/etFenyCal" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="F (Feny off)" android:inputType="number" android:text="50" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnCalRead" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Kiolv (CAL?)" android:textSize="11sp" />
+                <Button android:id="@+id/btnCalApply" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Küldés" android:textSize="11sp" />
+                <Button android:id="@+id/btnCalSave" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:text="EEPROM Ment" android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnLogOn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="1s Log BE" android:textSize="11sp" />
+                <Button android:id="@+id/btnLogOff" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:text="1s Log KI" android:textSize="11sp" />
+                <Button android:id="@+id/btnCalDef" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Gyári (DEF)" android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvCalRaw"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:fontFamily="monospace"
+                android:textColor="#93C5FD"
+                android:text="CAL?: -" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- TAB 3: BT ESZKOZOK & GATT HIBAKERESO -->
+    <LinearLayout
+        android:id="@+id/panelGatt"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#262015"
+            android:padding="8dp"
+            android:textColor="#FBBF24"
+            android:textSize="12sp"
+            android:text="FSC-BT630 ellenőrzőlista: Pin 5 (TRAN) = GND (Throughput), 115200 bps, PIC TX -> BT Pin 2 (RX), PIC RX -> BT Pin 1 (TX), 3.3V szint." />
+
+        <TextView
+            android:id="@+id/tvByteCounters"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="6dp"
+            android:textColor="#D1D5DB"
+            android:fontFamily="monospace"
+            android:text="RX: 0 B | TX: 0 B" />
+
+        <CheckBox
+            android:id="@+id/cbWriteNoRsp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Write Without Response (ha támogatott)"
+            android:checked="true" />
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="BLE eszközök (érintsd a csatlakozáshoz):" android:textColor="#9CA3AF" />
+        <ListView android:id="@+id/lvDevices" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp" android:text="GATT karakterisztikák (rövid: TX, hosszú: RX):" android:textColor="#9CA3AF" />
+        <ListView android:id="@+id/lvChars" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    </LinearLayout>
+
+    <!-- TAB 4: NYERS KETIRANYU TERMINAL -->
+    <LinearLayout
+        android:id="@+id/panelTerm"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <CheckBox android:id="@+id/cbHex" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="HEX nézet" />
+            <Button android:id="@+id/btnTermClear" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_marginStart="8dp" android:text="Törlés" />
+            <Spinner android:id="@+id/spEol" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" />
+        </LinearLayout>
+
+        <ScrollView
+            android:id="@+id/svTerm"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="#0B0C0E"
+            android:padding="8dp">
+            <TextView
+                android:id="@+id/tvTerminal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:textColor="#A7F3D0"
+                android:textSize="12sp" />
+        </ScrollView>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="6dp">
+            <EditText
+                android:id="@+id/etCmd"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="Parancs (pl. PING, CAL?, M=2)"
+                android:singleLine="true" />
+            <Button android:id="@+id/btnSend" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Küld" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
