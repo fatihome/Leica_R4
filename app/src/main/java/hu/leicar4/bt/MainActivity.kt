@@ -96,8 +96,7 @@ class MainActivity : AppCompatActivity() {
                 if (idx >= 0) devices[idx] = item else devices.add(item)
                 devices.sortByDescending { it.rssi }
                 deviceAdapter.clear()
-                deviceAdapter.addAll(devices.map { "${it.name}  (${it.rssi} dBm)
-${it.address}" })
+                deviceAdapter.addAll(devices.map { "${it.name}  (${it.rssi} dBm)\n${it.address}" })
             },
             onGattChars = { list, rx, tx ->
                 gattChars.clear()
@@ -108,8 +107,7 @@ ${it.address}" })
                         if (it.charUuid == rx?.charUuid) append(" [RX]")
                         if (it.charUuid == tx?.charUuid) append(" [TX]")
                     }
-                    "${it.shortLabel()}$mark
-${it.charUuid}"
+                    "${it.shortLabel()}$mark\n${it.charUuid}"
                 })
                 cbWriteNoRsp.isChecked = ble.useWriteNoResponse
             },
@@ -211,11 +209,9 @@ ${it.charUuid}"
 
     private fun sendCmd(cmd: String) {
         val eol = when (spEol.selectedItemPosition) {
-            0 -> "
-"
-            1 -> "
-"
-            2 -> ""
+            0 -> "\r\n"
+            1 -> "\n"
+            2 -> "\r"
             else -> ""
         }
         val payload = (cmd + eol).toByteArray(Charsets.US_ASCII)
@@ -233,8 +229,7 @@ ${it.charUuid}"
 
         val chunk = String(bytes, Charsets.US_ASCII)
         for (ch in chunk) {
-            if (ch == '' || ch == '
-') {
+            if (ch == '\r' || ch == '\n') {
                 if (rxLineBuf.isNotEmpty()) {
                     val line = rxLineBuf.toString().trim()
                     rxLineBuf.clear()
@@ -353,8 +348,7 @@ ${it.charUuid}"
 
     private fun appendTerm(tag: String, msg: String) {
         val ts = timeFmt.format(Date())
-        tvTerminal.append("[$ts] $tag: $msg
-")
+        tvTerminal.append("[$ts] $tag: $msg\n")
         if (tvTerminal.text.length > 12000) {
             tvTerminal.text = tvTerminal.text.takeLast(8000)
         }
