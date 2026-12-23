@@ -171,7 +171,7 @@ class CameraController(
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
     private val frameTsFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
 
-    val ble: BleManager
+    lateinit var ble: BleManager
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -179,7 +179,7 @@ class CameraController(
             val onViewfinder = !inServiceMode && dailyTab == DailyTab.VIEWFINDER
             val onCalRaw = inServiceMode && serviceSection == ServiceSection.CAL
             if (isResumed && (onViewfinder || onCalRaw) && autoPoll &&
-                ble.isConnected && ble.isReady && !testActive && !timerRunning
+                ::ble.isInitialized && ble.isConnected && ble.isReady && !testActive && !timerRunning
             ) {
                 if (now >= pausePollUntilMs) {
                     if (!awaitingQ || (now - lastQSentMs) > 1500L) {
