@@ -93,6 +93,13 @@ class BleManager(
         txBusy = false
         pumpTxQueue()
     }
+    private val readyFallbackRunnable = Runnable {
+        if (isConnected && txChar != null && !isReady) {
+            isReady = true
+            onSysLog("CCCD fallback -> BLE kapcsolat kész")
+            onReady()
+        }
+    }
 
     private val bleScanCb = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -225,6 +232,7 @@ class BleManager(
         pendingConnectRunnable = null
         mainHandler.removeCallbacks(mtuFallbackRunnable)
         mainHandler.removeCallbacks(txPumpRunnable)
+        mainHandler.removeCallbacks(readyFallbackRunnable)
         txQueue.clear()
         txBusy = false
         servicesRequested = false
@@ -339,6 +347,8 @@ class BleManager(
             g.writeDescriptor(desc)
         }
         onSysLog("RX Notify engedélyezése: ${ch.uuid.toString().substring(4, 8).uppercase(Locale.US)}")
+        mainHandler.removeCallbacks(readyFallbackRunnable)
+        mainHandler.postDelayed(readyFallbackRunnable, 1200L)
     }
 
     private val gattCb = object : BluetoothGattCallback() {
@@ -362,6 +372,7 @@ class BleManager(
                 } else {
                     mainHandler.removeCallbacks(mtuFallbackRunnable)
                     mainHandler.removeCallbacks(txPumpRunnable)
+                    mainHandler.removeCallbacks(readyFallbackRunnable)
                     txQueue.clear()
                     txBusy = false
                     servicesRequested = false
@@ -428,9 +439,10 @@ class BleManager(
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
             mainHandler.post {
                 if (g !== gatt) return@post
+                mainHandler.removeCallbacks(readyFallbackRunnable)
                 val ok = (status == BluetoothGatt.GATT_SUCCESS)
                 onSysLog("CCCD Notify: ${if (ok) "OK (kész)" else "HIBA ($status)"}")
-                if (ok && txChar != null) {
+                if (txChar != null && !isReady) {
                     isReady = true
                     onReady()
                 }

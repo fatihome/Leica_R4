@@ -3,7 +3,6 @@ package hu.leicar4.bt.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import hu.leicar4.bt.BannerKind
 import hu.leicar4.bt.CameraController
 import hu.leicar4.bt.ServiceSection
 import java.util.Locale
@@ -44,7 +44,6 @@ fun ServiceHostScreen(
     val p = LocalLeicaPalette.current
     Column(modifier = Modifier.fillMaxSize()) {
         if (ctrl.serviceSection != ServiceSection.HUB) {
-            // Sub-screen back bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -60,15 +59,18 @@ fun ServiceHostScreen(
                 val title = when (ctrl.serviceSection) {
                     ServiceSection.CAL -> "Kalibráció & EEPROM"
                     ServiceSection.AP_CURVE -> "Rekeszgörbe (AP0..AP7)"
-                    ServiceSection.OTF_DIAG -> "OTF, Zár & DIAG"
-                    ServiceSection.TEST_MODE -> "Interaktív TEST"
+                    ServiceSection.OTF_DIAG -> "OTF, Zár & Szenzor"
+                    ServiceSection.TEST_MODE -> "Lépéses Teszt Varázsló"
                     ServiceSection.BLUETOOTH -> "Bluetooth & GATT"
-                    ServiceSection.TERMINAL -> "Terminál"
+                    ServiceSection.TERMINAL -> "Napló / Terminál"
                     ServiceSection.HUB -> "Szerviz"
                 }
-                Text(title, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             HorizontalDivider(color = p.borderSubtle)
+
+            // Always-visible Hungarian Status / Error Banner (no need to open Terminal!)
+            ServiceStatusBanner(ctrl = ctrl)
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -80,6 +82,55 @@ fun ServiceHostScreen(
                 ServiceSection.TEST_MODE -> ServiceTestScreen(ctrl)
                 ServiceSection.BLUETOOTH -> ServiceBluetoothScreen(ctrl)
                 ServiceSection.TERMINAL -> ServiceTerminalScreen(ctrl, onCopyText)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServiceStatusBanner(ctrl: CameraController) {
+    val p = LocalLeicaPalette.current
+    val disconnected = !ctrl.isConnected
+    val accent = when {
+        disconnected -> p.ledRed
+        ctrl.serviceBannerKind == BannerKind.OK -> p.emerald
+        ctrl.serviceBannerKind == BannerKind.WARN -> p.brass
+        ctrl.serviceBannerKind == BannerKind.ERR -> p.ledRed
+        else -> p.sky
+    }
+    val text = if (disconnected) {
+        "Nincs Bluetooth kapcsolat — csatlakozz előbb a kamerához!"
+    } else {
+        ctrl.serviceBannerText
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = accent.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = text,
+                color = p.textPrimary,
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f)
+            )
+            if (disconnected && ctrl.serviceSection != ServiceSection.BLUETOOTH) {
+                Spacer(Modifier.width(8.dp))
+                TextButton(
+                    onClick = { ctrl.openBluetoothQuick() },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(30.dp)
+                ) {
+                    Text("Csatlakoz", color = p.brass, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
@@ -99,7 +150,7 @@ private fun ServiceHubGrid(ctrl: CameraController) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "SZERVIZ & MŰSZER MENÜ",
+            text = "SZERVIZ & BEÁLLÍTÁSOK",
             color = p.brass,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
@@ -110,17 +161,17 @@ private fun ServiceHubGrid(ctrl: CameraController) {
             ServiceTile(
                 icon = Icons.Rounded.Tune,
                 title = "Kalibráció",
-                subtitle = "FÉ · ZERO · EEPROM",
+                subtitle = "Fénymérő · ZERO · Alap",
                 accent = p.brass,
-                onClick = { ctrl.serviceSection = ServiceSection.CAL },
+                onClick = { ctrl.openServiceSection(ServiceSection.CAL) },
                 modifier = Modifier.weight(1f)
             )
             ServiceTile(
                 icon = Icons.Rounded.ShowChart,
                 title = "Rekeszgörbe",
-                subtitle = "AP0..AP7 · MAGNES_3",
+                subtitle = "Fehér papíros · AP0..AP7",
                 accent = p.leicaRed,
-                onClick = { ctrl.serviceSection = ServiceSection.AP_CURVE },
+                onClick = { ctrl.openServiceSection(ServiceSection.AP_CURVE) },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -128,18 +179,18 @@ private fun ServiceHubGrid(ctrl: CameraController) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ServiceTile(
                 icon = Icons.Rounded.ShutterSpeed,
-                title = "OTF / Zár",
-                subtitle = "OTF · DIAG · SHU/APU",
+                title = "OTF & Zár",
+                subtitle = "Filmsík · Záridő próba",
                 accent = p.sky,
-                onClick = { ctrl.serviceSection = ServiceSection.OTF_DIAG },
+                onClick = { ctrl.openServiceSection(ServiceSection.OTF_DIAG) },
                 modifier = Modifier.weight(1f)
             )
             ServiceTile(
                 icon = Icons.Rounded.FactCheck,
-                title = "Teszt mód",
+                title = "Teszt varázsló",
                 subtitle = "Tárcsák · Zár · Rekesz",
                 accent = p.emerald,
-                onClick = { ctrl.serviceSection = ServiceSection.TEST_MODE },
+                onClick = { ctrl.openServiceSection(ServiceSection.TEST_MODE) },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -148,22 +199,21 @@ private fun ServiceHubGrid(ctrl: CameraController) {
             ServiceTile(
                 icon = if (ctrl.isConnected) Icons.Rounded.BluetoothConnected else Icons.Rounded.Bluetooth,
                 title = "Bluetooth",
-                subtitle = if (ctrl.isConnected) ctrl.connText else "Keresés · MAC · GATT",
+                subtitle = if (ctrl.isConnected) ctrl.connText else "Keresés · MAC · PING",
                 accent = if (ctrl.isConnected) p.emerald else p.sky,
-                onClick = { ctrl.serviceSection = ServiceSection.BLUETOOTH },
+                onClick = { ctrl.openServiceSection(ServiceSection.BLUETOOTH) },
                 modifier = Modifier.weight(1f)
             )
             ServiceTile(
                 icon = Icons.Rounded.Terminal,
-                title = "Terminál",
-                subtitle = "Nyers UART · Parancsok",
+                title = "Napló",
+                subtitle = "Kommunikációs log",
                 accent = p.textSecondary,
-                onClick = { ctrl.serviceSection = ServiceSection.TERMINAL },
+                onClick = { ctrl.openServiceSection(ServiceSection.TERMINAL) },
                 modifier = Modifier.weight(1f)
             )
         }
 
-        // Quick firmware & traffic summary footer
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
@@ -175,7 +225,7 @@ private fun ServiceHubGrid(ctrl: CameraController) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("FW: ${ctrl.fwVersion}", color = p.textSecondary, fontSize = 12.sp)
+                Text("PIC FW: ${ctrl.fwVersion}", color = p.textSecondary, fontSize = 12.sp)
                 Text(
                     "RX ${ctrl.rxTotalBytes} B · TX ${ctrl.txTotalBytes} B · MTU ${ctrl.mtuPayload}",
                     color = p.textMuted,
@@ -230,13 +280,13 @@ private fun ServiceTile(
 }
 
 // ============================================================================
-// 1. KALIBRACIO & EEPROM
+// 1. KALIBRACIO & EEPROM (TELJES MAGYAR LEIRASOKKAL, AUTO KIOLVASASSAL)
 // ============================================================================
 @Composable
 private fun ServiceCalScreen(ctrl: CameraController) {
     val p = LocalLeicaPalette.current
     var refEvInput by remember { mutableStateOf("") }
-    var showRawFields by remember { mutableStateOf(false) }
+    var showAdvanced by remember { mutableStateOf(false) }
     var confirmZero by remember { mutableStateOf(false) }
     var confirmDef by remember { mutableStateOf(false) }
 
@@ -244,11 +294,11 @@ private fun ServiceCalScreen(ctrl: CameraController) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(14.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Nyers szenzoradat kartya
-        ServiceCard(title = "NYERS SZENZORADAT (Q)") {
+        // 1. Élő fényszenzor állapot
+        ServiceCard(title = "ÉLŐ FÉNYSZENZOR ADAT") {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = ctrl.rawTelemetryText,
@@ -258,31 +308,63 @@ private fun ServiceCalScreen(ctrl: CameraController) {
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = { ctrl.sendCmd("Q", pausePollMs = 600L) }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Mér", tint = p.brass)
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Frissít", tint = p.brass)
                 }
             }
         }
 
-        // Vizualis FE lepegeto (Alap C es Spot S)
-        ServiceCard(title = "FÉNYMÉRŐ FINOMHANGOLÁS (0.1 FÉ)") {
+        // 2. Fénymérő pontosság (emberi nyelven)
+        ServiceCard(title = "FÉNYMÉRŐ FINOMHANGOLÁS") {
+            Text(
+                text = "Alap fényerő (C = ${ctrl.calC}, bemért alap: 83)",
+                color = p.textPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Minden módra hat. Növelés (+FÉ) = világosabbnak méri a fényt / rövidebb záridőt ad. Minden lépés azonnal mentődik EEPROM-ba.",
+                color = p.textSecondary,
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            EvStepperRow(label = "Alap", onStep = { ctrl.stepCalC(it) })
+
+            Spacer(Modifier.height(12.dp))
             val spotEv = (ctrl.calS - 50) / 10.0
             Text(
-                text = String.format(Locale.US, "Alap C = %d   •   Spot S = %d (%+.1f FÉ)", ctrl.calC, ctrl.calS, spotEv),
-                color = p.brass,
+                text = String.format(Locale.US, "Spot / Szelektív eltolás (S = %d, %+.1f FÉ · alap: 72)", ctrl.calS, spotEv),
+                color = p.textPrimary,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = TextStyle(fontFeatureSettings = "tnum")
+                fontWeight = FontWeight.Bold
             )
-            Spacer(Modifier.height(8.dp))
-            EvStepperRow(label = "Alap", onStep = { ctrl.stepCalC(it) })
+            Text(
+                text = "Csak a karikás A-S és a gép M spot fénymérését tolja el az integráló méréshez képest.",
+                color = p.textSecondary,
+                fontSize = 11.sp
+            )
             Spacer(Modifier.height(6.dp))
             EvStepperRow(label = "Spot", onStep = { ctrl.stepCalS(it) })
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = p.borderSubtle)
             Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Igazítás külső fénymérőhöz",
+                color = p.brass,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Írd be a külső fénymérő EV100 értékét (pl. 11.2), az app kiszámolja és elmenti az új C értéket.",
+                color = p.textSecondary,
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = refEvInput,
                     onValueChange = { refEvInput = it },
-                    label = { Text("Külső EV100 (pl. 11.2)", fontSize = 12.sp) },
+                    label = { Text("Referencia EV100", fontSize = 12.sp) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f)
@@ -299,61 +381,91 @@ private fun ServiceCalScreen(ctrl: CameraController) {
             }
         }
 
-        // Uzemmod, Stream es EEPROM gombok
-        ServiceCard(title = "ÜZEMMÓD ÉS EEPROM") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactSrvBtn("CAL?", Modifier.weight(1f)) { ctrl.sendCmd("CAL?") }
-                CompactSrvBtn("ZERO", Modifier.weight(1f), accent = p.sky) { confirmZero = true }
-                CompactSrvBtn("SAVE", Modifier.weight(1f), accent = p.emerald) { ctrl.sendCmd("SAVE") }
-                CompactSrvBtn("DEF", Modifier.weight(1f), accent = p.brass) { confirmDef = true }
-            }
+        // 3. Sötétpadló & Gyári bemért alap
+        ServiceCard(title = "SÖTÉTPADLÓ ÉS BEMÉRT GYÁRI ALAP") {
+            ActionDescCard(
+                title = "Sötétpadló bemérése (ZERO)",
+                desc = "Objektív + kereső teljesen letakarva. Automatikusan kiméri a sötétáramot (D0=${ctrl.calZ}, D4=${ctrl.calD}) és elmenti.",
+                accent = p.sky,
+                onClick = { confirmZero = true }
+            )
+            Spacer(Modifier.height(8.dp))
+            ActionDescCard(
+                title = "Bemért gyári alap visszaállítása (DEF)",
+                desc = "Visszaállítja a bemért alapértékeket: C=83, S=72, D0=3, D4=4, M=2, L=0 és AP0..AP7, majd elmenti EEPROM-ba.",
+                accent = p.brass,
+                onClick = { confirmDef = true }
+            )
             Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactSrvBtn("M=0 AN6", Modifier.weight(1f)) { ctrl.sendCmd("M=0") }
-                CompactSrvBtn("M=1 Fix", Modifier.weight(1f)) { ctrl.sendCmd("M=1") }
-                CompactSrvBtn("M=2 Auto", Modifier.weight(1f), accent = p.leicaRed) { ctrl.sendCmd("M=2") }
+                CompactSrvBtn("Kiolvasás (CAL?)", Modifier.weight(1f)) { ctrl.sendCmd("CAL?", pausePollMs = 1400L) }
+                CompactSrvBtn("Mentés (SAVE)", Modifier.weight(1f), accent = p.emerald) { ctrl.sendCmd("SAVE", pausePollMs = 1400L) }
             }
-            Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactSrvBtn("L=0 Csend", Modifier.weight(1f), accent = p.emerald) { ctrl.sendCmd("L=0") }
-                CompactSrvBtn("L=1 Teljes", Modifier.weight(1f)) { ctrl.sendCmd("L=1") }
-                CompactSrvBtn("L=2 DISP", Modifier.weight(1f)) { ctrl.sendCmd("L=2") }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(ctrl.calRawLine, color = p.sky, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+        }
 
-            Spacer(Modifier.height(6.dp))
-            TextButton(onClick = { showRawFields = !showRawFields }) {
-                Text(if (showRawFields) "Haladó SET: mezők elrejtése" else "Haladó SET: regiszterek szerkesztése...")
+        // 4. Haladó EEPROM regiszterek (alapból összecsukva, minden mező magyarul magyarázva)
+        ServiceCard(title = "HALADÓ EEPROM BEÁLLÍTÁSOK") {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { showAdvanced = !showAdvanced },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (ctrl.calSynced) "EEPROM szinkronizálva a PIC-cel" else "Nyomd meg a Kiolvasást a frissítéshez",
+                    color = if (ctrl.calSynced) p.emerald else p.textSecondary,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = if (showAdvanced) "Elrejt ▲" else "Megnyit ▼",
+                    color = p.brass,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
-            if (showRawFields) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumField("C=", ctrl.calC, { ctrl.calC = it }, Modifier.weight(1f))
-                        NumField("S=", ctrl.calS, { ctrl.calS = it }, Modifier.weight(1f))
-                        NumField("O=", ctrl.calO, { ctrl.calO = it }, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumField("Z= D0", ctrl.calZ, { ctrl.calZ = it }, Modifier.weight(1f))
-                        NumField("D= D4", ctrl.calD, { ctrl.calD = it }, Modifier.weight(1f))
-                        NumField("T= ms", ctrl.calT, { ctrl.calT = it }, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumField("I=", ctrl.calI, { ctrl.calI = it }, Modifier.weight(1f))
-                        NumField("R=", ctrl.calR, { ctrl.calR = it }, Modifier.weight(1f))
-                        NumField("F=", ctrl.calF, { ctrl.calF = it }, Modifier.weight(1f))
-                    }
-                    Button(
-                        onClick = { ctrl.sendAllSetCal() },
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.leicaRed, contentColor = Color.White)
-                    ) {
-                        Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("SET: Küldés és EEPROM mentés", fontWeight = FontWeight.Bold)
-                    }
+            if (showAdvanced) {
+                Spacer(Modifier.height(10.dp))
+                Text("Fénymérési mód (ajánlott: M=2 Auto 6-sáv)", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CompactSrvBtn("M=0 AN6", Modifier.weight(1f), selected = ctrl.calM == 0) { ctrl.setMeasMode(0) }
+                    CompactSrvBtn("M=1 Fix", Modifier.weight(1f), selected = ctrl.calM == 1) { ctrl.setMeasMode(1) }
+                    CompactSrvBtn("M=2 Auto", Modifier.weight(1f), accent = p.leicaRed, selected = ctrl.calM == 2) { ctrl.setMeasMode(2) }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Text("Soros / BLE telemetria mód (ajánlott: L=0 Csend)", color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CompactSrvBtn("L=0 Csend", Modifier.weight(1f), accent = p.emerald, selected = ctrl.calL == 0) { ctrl.setLogMode(0) }
+                    CompactSrvBtn("L=2 DISP", Modifier.weight(1f), selected = ctrl.calL == 2) { ctrl.setLogMode(2) }
+                    CompactSrvBtn("L=1 Teljes", Modifier.weight(1f), selected = ctrl.calL == 1) { ctrl.setLogMode(1) }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = p.borderSubtle)
+                Spacer(Modifier.height(8.dp))
+
+                RegRow("C — Alap fényerő offset", "Alap: 83 (0.1 FÉ / lépés)", ctrl.calC) { ctrl.calC = it }
+                RegRow("S — Spot / Szelektív eltolás", "Alap: 72 (+2.2 FÉ, 50 = 0.0)", ctrl.calS) { ctrl.calS = it }
+                RegRow("Z — Sötétpadló 1 ms (D0)", "Alap: 3 (ZERO kalibrálja)", ctrl.calZ) { ctrl.calZ = it }
+                RegRow("D — Szivárgás 256 ms (D4)", "Alap: 4 (ZERO kalibrálja)", ctrl.calD) { ctrl.calD = it }
+                RegRow("O — Végső záridő offset", "Alap: 10 (0.1 FÉ)", ctrl.calO) { ctrl.calO = it }
+                RegRow("I — ISO tárcsa eltolás", "Alap: 50 (0.1 FÉ)", ctrl.calI) { ctrl.calI = it }
+                RegRow("R — Rekesz tárcsa eltolás", "Alap: 50 (0.1 FÉ)", ctrl.calR) { ctrl.calR = it }
+                RegRow("F — Fény ADC offset", "Alap: 50 (0.1 FÉ)", ctrl.calF) { ctrl.calF = it }
+                RegRow("T — Fix integráció (ms)", "Alap: 50 (csak M=1 módban)", ctrl.calT) { ctrl.calT = it }
+
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { ctrl.sendAllSetCal() },
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.leicaRed, contentColor = Color.White)
+                ) {
+                    Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Összes mentése EEPROM-ba", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -363,10 +475,14 @@ private fun ServiceCalScreen(ctrl: CameraController) {
         AlertDialog(
             onDismissRequest = { confirmZero = false },
             containerColor = p.bgSurface,
-            title = { Text("Sötétpadló kalibráció (ZERO)", color = p.textPrimary) },
-            text = { Text("Takard le teljesen az objektívet és a keresőt, majd indítsd a ZERO mérést!", color = p.textSecondary) },
+            title = { Text("Sötétpadló bemérése (ZERO)", color = p.textPrimary) },
+            text = { Text("Takard le teljesen az objektívet ÉS a keresőt, majd indítsd a mérést (~1,5 mp). Az új D0 és D4 értékek azonnal EEPROM-ba kerülnek.", color = p.textSecondary) },
             confirmButton = {
-                TextButton(onClick = { confirmZero = false; ctrl.sendCmd("ZERO", pausePollMs = 3500L) }) { Text("Mérés") }
+                TextButton(onClick = {
+                    confirmZero = false
+                    ctrl.setBanner("Sötétpadló bemérése (ZERO) folyamatban...", BannerKind.INFO)
+                    ctrl.sendCmd("ZERO", pausePollMs = 3500L)
+                }) { Text("Indítás") }
             },
             dismissButton = { TextButton(onClick = { confirmZero = false }) { Text("Mégse") } }
         )
@@ -376,13 +492,61 @@ private fun ServiceCalScreen(ctrl: CameraController) {
         AlertDialog(
             onDismissRequest = { confirmDef = false },
             containerColor = p.bgSurface,
-            title = { Text("Alapértelmezés (DEF)", color = p.textPrimary) },
-            text = { Text("Visszaállítod a bemért alapértékeket (C=83, S=72, D0=3, D4=4, L=0, AP0..AP6)?", color = p.textSecondary) },
+            title = { Text("Bemért gyári alap visszaállítása?", color = p.textPrimary) },
+            text = { Text("Visszaállítja a kimért alapértékeket (C=83, S=72, D0=3, D4=4, M=2, L=0, AP0..AP7) és elmenti a PIC EEPROM-ba.", color = p.textSecondary) },
             confirmButton = {
-                TextButton(onClick = { confirmDef = false; ctrl.sendCmd("DEF", pausePollMs = 2000L) }) { Text("Visszaállít", color = p.brass) }
+                TextButton(onClick = { confirmDef = false; ctrl.restoreFactoryDefaults() }) {
+                    Text("Visszaállít", color = p.brass)
+                }
             },
             dismissButton = { TextButton(onClick = { confirmDef = false }) { Text("Mégse") } }
         )
+    }
+}
+
+@Composable
+private fun RegRow(title: String, desc: String, value: Int, onChange: (Int) -> Unit) {
+    val p = LocalLeicaPalette.current
+    var txt by remember(value) { mutableStateOf(value.toString()) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(desc, color = p.textMuted, fontSize = 10.sp)
+        }
+        OutlinedTextField(
+            value = txt,
+            onValueChange = { s ->
+                txt = s
+                s.trim().toIntOrNull()?.let { onChange(it.coerceIn(0, 255)) }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.width(82.dp),
+            textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.Center, fontFeatureSettings = "tnum")
+        )
+    }
+}
+
+@Composable
+private fun ActionDescCard(title: String, desc: String, accent: Color, onClick: () -> Unit) {
+    val p = LocalLeicaPalette.current
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
+        color = p.bgElevated,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.5f))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(title, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(3.dp))
+            Text(desc, color = p.textSecondary, fontSize = 11.sp)
+        }
     }
 }
 
@@ -399,42 +563,195 @@ private fun EvStepperRow(label: String, onStep: (Int) -> Unit) {
 }
 
 // ============================================================================
-// 2. REKESZGORBE (AP0..AP6)
+// 2. REKESZGORBE (AP0..AP7) — 1-KOPPINTASOS PROBAKALIBRACIO, 0 PARANCSSOR!
 // ============================================================================
 @Composable
 private fun ServiceApCurveScreen(ctrl: CameraController) {
     val p = LocalLeicaPalette.current
+    var confirmDef by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(14.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // 1. BEÉPÍTETT FEHÉR PAPÍROS AUTOMATA REKESZKALIBRÁTOR (0 .. 60 ms)
+        ServiceCard(title = "FEHÉR PAPÍROS AUTOMATA REKESZKALIBRÁTOR (0 .. 60 ms)") {
+            if (!ctrl.apWizActive) {
+                Text(
+                    text = "Nyisd ki a hátlapot, tegyél egyenletes fehér papírt a filmsíkra (állandó fénynél), és tekerd az objektívet a legszűkebb rekeszre (f/16 vagy f/22).",
+                    color = p.textSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { ctrl.startApWizard() },
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.emerald, contentColor = Color.White)
+                ) {
+                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Automata kalibrátor indítása (14 lépés)", fontWeight = FontWeight.Bold)
+                }
+
+                if (ctrl.apWizDone) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(9.dp),
+                        color = p.emerald.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, p.emerald)
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(
+                                text = "Görbe kiszámolva ${ctrl.apWizSampleCount} pontból! Ellenőrizd lent a grafikonon és nyomd meg a Mentés EEPROM-ba gombot.",
+                                color = p.emerald,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (ctrl.apWizSummary.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = ctrl.apWizSummary,
+                                    color = p.textSecondary,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                val total = ctrl.apWizDelaysUs.size
+                val cur = ctrl.apWizStep + 1
+                val prog = (cur.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Lépés $cur / $total  •  ${ctrl.apWizStepTitle()}",
+                        color = p.brass,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${ctrl.apWizSampleCount} pont",
+                        color = p.emerald,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { prog },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                    color = p.emerald,
+                    trackColor = p.bgElevated
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Húzd fel a zárat (felhúzókar), majd nyomd meg a Mérés gombot! A PIC megméri a filmsíkról visszavert fényt és automatikusan továbblép.",
+                    color = p.textSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { ctrl.measureApWizardStep() },
+                    enabled = !ctrl.apWizBusy,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.emerald, contentColor = Color.White)
+                ) {
+                    Icon(Icons.Rounded.ShutterSpeed, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (ctrl.apWizBusy) "Mérés folyamatban..." else "Mérés (felhúzott zárral)",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CompactSrvBtn("Előző", Modifier.weight(1f)) { ctrl.prevApWizardStep() }
+                    CompactSrvBtn("Kihagy", Modifier.weight(1f)) { ctrl.skipApWizardStep() }
+                    CompactSrvBtn("Kilép", Modifier.weight(0.9f), accent = p.ledRed) { ctrl.cancelApWizard() }
+                }
+                if (ctrl.apWizSampleCount >= 3) {
+                    Spacer(Modifier.height(6.dp))
+                    CompactSrvBtn(
+                        label = "Befejez és görbe számítása (${ctrl.apWizSampleCount} pontból)",
+                        modifier = Modifier.fillMaxWidth(),
+                        accent = p.sky
+                    ) { ctrl.finishApWizard() }
+                }
+                if (ctrl.apWizSummary.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        color = p.bgDial,
+                        border = BorderStroke(1.dp, p.borderSubtle)
+                    ) {
+                        Text(
+                            text = ctrl.apWizSummary,
+                            color = p.textPrimary,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.padding(8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. 1-koppintásos Rekeszmágnes (MAGNES_3) diagnosztika — nincs szükség Terminálra!
+        ServiceCard(title = "REKESZMÁGNES GYORSPRÓBA (FELHÚZOTT ZÁRRAL)") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CompactSrvBtn(
+                    label = if (ctrl.apRefReady) "0 µs Ref ✓" else "0 µs Nyitva",
+                    modifier = Modifier.weight(1.1f),
+                    accent = p.emerald
+                ) { ctrl.testApertureOpenZero() }
+                CompactSrvBtn("Zárva (OFF)", Modifier.weight(1f), accent = p.brass) { ctrl.testApertureClosedOff() }
+                CompactSrvBtn("MAN 0 FÉ", Modifier.weight(1f), accent = p.sky) { ctrl.testManualOpenShot() }
+            }
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(9.dp),
+                color = p.bgDial,
+                border = BorderStroke(1.dp, p.borderSubtle)
+            ) {
+                Text(
+                    text = ctrl.apLastTestLine,
+                    color = p.emerald,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
+        }
+
+        // 3. Grafikon + Kiolvasás / Automata számítás
         RetroApertureCurveChart(points = ctrl.apPoints)
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactSrvBtn("AP? Kiolvas", Modifier.weight(1f)) { ctrl.sendCmd("AP?") }
-            CompactSrvBtn("Számít TEST-ből", Modifier.weight(1.2f), accent = p.sky) { ctrl.computeApFromTestSamples() }
+            CompactSrvBtn("Kiolvasás (AP?)", Modifier.weight(1f)) { ctrl.sendCmd("AP?", pausePollMs = 1400L) }
+            CompactSrvBtn("Számít OTF tesztből", Modifier.weight(1.2f), accent = p.sky) { ctrl.computeApFromTestSamples() }
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(9.dp),
-            color = p.bgDial,
-            border = BorderStroke(1.dp, p.borderSubtle)
-        ) {
-            Text(
-                text = ctrl.apLastTestLine,
-                color = p.emerald,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
-                modifier = Modifier.padding(10.dp)
-            )
-        }
-
-        ServiceCard(title = "AP0..AP7 KALIBRÁCIÓ (250 µs / lépés, 0..-7 FÉ)") {
-            for (i in 0..7) {
+        // 4. Pontonkénti AP0..AP7 szerkesztő (250 us / lépés)
+        val apCount = ctrl.picApCount.coerceIn(7, 8)
+        ServiceCard(title = "REKESZFOKOZATOK (AP0..AP${apCount - 1} · 250 µs / lépés)") {
+            for (i in 0 until apCount) {
                 val steps = ctrl.apPoints[i]
                 val msStr = String.format(Locale.US, "%.1fms", steps * 0.25)
                 Row(
@@ -444,7 +761,7 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                 ) {
                     Text(
                         text = if (i == 0) "0 FÉ" else "-$i FÉ",
-                        color = p.textSecondary,
+                        color = p.textPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.width(38.dp)
@@ -469,22 +786,45 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
             Spacer(Modifier.height(10.dp))
             Button(
                 onClick = { ctrl.saveApCurve() },
+                enabled = !ctrl.apSaving,
                 modifier = Modifier.fillMaxWidth().height(46.dp),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = p.leicaRed, contentColor = Color.White)
             ) {
                 Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("AP0..AP7 + SAVE mentés", fontWeight = FontWeight.Bold)
+                Text(
+                    if (ctrl.apSaving) "Mentés folyamatban..." else "Mentés EEPROM-ba (AP0..AP${apCount - 1})",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            CompactSrvBtn("Bemért alap görbe visszaállítása (DEF)", Modifier.fillMaxWidth(), accent = p.brass) {
+                confirmDef = true
             }
             Spacer(Modifier.height(6.dp))
             Text(ctrl.apFitInfo, color = p.textMuted, fontSize = 11.sp)
         }
     }
+
+    if (confirmDef) {
+        AlertDialog(
+            onDismissRequest = { confirmDef = false },
+            containerColor = p.bgSurface,
+            title = { Text("Gyári alap visszaállítása?", color = p.textPrimary) },
+            text = { Text("Visszaállítja a bemért AP0..AP7 görbét és az alap fénymérő-kalibrációt (DEF).", color = p.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = { confirmDef = false; ctrl.restoreFactoryDefaults() }) {
+                    Text("Visszaállít", color = p.brass)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDef = false }) { Text("Mégse") } }
+        )
+    }
 }
 
 // ============================================================================
-// 3. OTF / DIAG / SHU-SHM-APU
+// 3. OTF / ZAR / DIAG (MAGYAR MAGYARAZATOKKAL ES GYORSGOMBOKKAL)
 // ============================================================================
 @Composable
 private fun ServiceOtfDiagScreen(ctrl: CameraController) {
@@ -495,14 +835,29 @@ private fun ServiceOtfDiagScreen(ctrl: CameraController) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(14.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ServiceCard(title = "FILMSÍK OTF ÉS 6-SÁVOS DIAG") {
+        ServiceCard(title = "FILMSÍK OTF ÉS 6-SÁVOS FÉNYSZENZOR DIAG") {
+            Text(
+                text = "OTF 0: nyitott rekeszes filmsík-mérés + tükör/zár idő. OTF: munkarekeszes filmsík. DIAG: 1..1024 ms nyers fényszenzor (zár nélkül).",
+                color = p.textSecondary,
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactSrvBtn("OTF 0 (nyitva)", Modifier.weight(1f)) { ctrl.sendCmd("OTF 0", pausePollMs = 5000L) }
-                CompactSrvBtn("OTF (gyűrű)", Modifier.weight(1f)) { ctrl.sendCmd("OTF", pausePollMs = 5000L) }
-                CompactSrvBtn("DIAG", Modifier.weight(0.8f), accent = p.sky) { ctrl.sendCmd("DIAG", pausePollMs = 3500L) }
+                CompactSrvBtn("OTF 0 (nyitva)", Modifier.weight(1f)) {
+                    ctrl.setBanner("OTF 0 mérés fut (nyitott rekesz)...", BannerKind.INFO)
+                    ctrl.sendCmd("OTF 0", pausePollMs = 5000L)
+                }
+                CompactSrvBtn("OTF (gyűrű)", Modifier.weight(1f)) {
+                    ctrl.setBanner("OTF mérés fut (munkarekesz)...", BannerKind.INFO)
+                    ctrl.sendCmd("OTF", pausePollMs = 5000L)
+                }
+                CompactSrvBtn("DIAG", Modifier.weight(0.8f), accent = p.sky) {
+                    ctrl.setBanner("6-sávos fényszenzor DIAG fut...", BannerKind.INFO)
+                    ctrl.sendCmd("DIAG", pausePollMs = 3500L)
+                }
             }
             Spacer(Modifier.height(10.dp))
             Surface(
@@ -512,7 +867,7 @@ private fun ServiceOtfDiagScreen(ctrl: CameraController) {
                 border = BorderStroke(1.dp, p.borderSubtle)
             ) {
                 Text(
-                    text = "PRE : ${ctrl.otfPre}\nTIM : ${ctrl.otfTim}\nFLM : ${ctrl.otfFlm}\nDIAG: ${ctrl.diagLine}",
+                    text = "Előmérés (PRE): ${ctrl.otfPre}\nIdőzítés (TIM): ${ctrl.otfTim}\nFilmsík  (FLM): ${ctrl.otfFlm}\nSzenzor (DIAG): ${ctrl.diagLine}",
                     color = p.textPrimary,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
@@ -521,15 +876,31 @@ private fun ServiceOtfDiagScreen(ctrl: CameraController) {
             }
         }
 
-        ServiceCard(title = "SZERVIZ EXPONÁLÁS (SHU / SHM / APU)") {
+        ServiceCard(title = "GYORS ZÁRIDŐ PRÓBA (FELHÚZOTT ZÁRRAL)") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CompactSrvBtn("1/1000", Modifier.weight(1f)) { ctrl.sendCmd("SHU=850", pausePollMs = 2500L) }
+                CompactSrvBtn("1/125", Modifier.weight(1f)) { ctrl.sendCmd("SHU=7850", pausePollMs = 2500L) }
+                CompactSrvBtn("1/60", Modifier.weight(1f)) { ctrl.sendCmd("SHU=16520", pausePollMs = 2500L) }
+                CompactSrvBtn("1/4", Modifier.weight(1f)) { ctrl.sendCmd("SHM=250", pausePollMs = 3000L) }
+                CompactSrvBtn("1 s", Modifier.weight(1f)) { ctrl.sendCmd("SHM=1000", pausePollMs = 4000L) }
+            }
+        }
+
+        ServiceCard(title = "EGYEDI IDŐZÍTÉS (SHU / SHM / APU)") {
+            Text(
+                text = "SHU = záridő mikroszekundumban (0..65000), SHM = záridő ezredmásodpercben (1..15000), APU = rekeszmágnes késleltetés µs vagy OFF.",
+                color = p.textSecondary,
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = svcVal,
                 onValueChange = { svcVal = it },
-                label = { Text("Érték (pl. 1000 µs / 125 ms / OFF)") },
+                label = { Text("Érték (pl. 1000 / 125 / OFF)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CompactSrvBtn("SHU (µs)", Modifier.weight(1f)) {
                     svcVal.trim().takeIf { it.isNotEmpty() }?.let { ctrl.sendCmd("SHU=$it", pausePollMs = 3500L) }
@@ -549,7 +920,7 @@ private fun ServiceOtfDiagScreen(ctrl: CameraController) {
 }
 
 // ============================================================================
-// 4. INTERAKTIV TEST MOD
+// 4. INTERAKTIV TEST VARAZSLO
 // ============================================================================
 @Composable
 private fun ServiceTestScreen(ctrl: CameraController) {
@@ -572,10 +943,10 @@ private fun ServiceTestScreen(ctrl: CameraController) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(14.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ServiceCard(title = "AKTÍV LÉPÉS") {
+        ServiceCard(title = "AKTÍV TESZTLÉPÉS") {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(9.dp),
@@ -600,14 +971,14 @@ private fun ServiceTestScreen(ctrl: CameraController) {
                 ) {
                     Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("OK (Mér)", fontWeight = FontWeight.Bold)
+                    Text("OK (Mérés)", fontWeight = FontWeight.Bold)
                 }
-                CompactSrvBtn("SKIP", Modifier.weight(1f)) { ctrl.sendCmd("SKIP") }
+                CompactSrvBtn("Kihagy (SKIP)", Modifier.weight(1f)) { ctrl.sendCmd("SKIP") }
             }
             Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactSrvBtn("PREV (Előző)", Modifier.weight(1f)) { ctrl.sendCmd("PREV") }
-                CompactSrvBtn("EXIT (Kilép)", Modifier.weight(1f), accent = p.ledRed) {
+                CompactSrvBtn("Előző (PREV)", Modifier.weight(1f)) { ctrl.sendCmd("PREV") }
+                CompactSrvBtn("Kilépés (EXIT)", Modifier.weight(1f), accent = p.ledRed) {
                     ctrl.testActive = false
                     ctrl.sendCmd("EXIT")
                 }
@@ -615,6 +986,12 @@ private fun ServiceTestScreen(ctrl: CameraController) {
         }
 
         ServiceCard(title = "TESZT BLOKK INDÍTÁSA") {
+            Text(
+                text = "A Rekesz OTF (14 lépés) végén lépj át a Rekeszgörbe menübe, és 1 gombbal kiszámolja az AP0..AP7 görbét.",
+                color = p.textSecondary,
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(8.dp))
             blocks.chunked(3).forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -642,7 +1019,7 @@ private fun ServiceBluetoothScreen(ctrl: CameraController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(14.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         ServiceCard(title = "BLE KAPCSOLAT") {
@@ -670,7 +1047,7 @@ private fun ServiceBluetoothScreen(ctrl: CameraController) {
                 OutlinedTextField(
                     value = ctrl.directMac,
                     onValueChange = { ctrl.directMac = it },
-                    label = { Text("Direkt MAC", fontSize = 11.sp) },
+                    label = { Text("Mentett / Direkt MAC", fontSize = 11.sp) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -684,7 +1061,7 @@ private fun ServiceBluetoothScreen(ctrl: CameraController) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Auto újracsatlakozás", color = p.textSecondary, fontSize = 12.sp)
+                Text("Automatikus újracsatlakozás induláskor", color = p.textSecondary, fontSize = 12.sp)
                 Switch(checked = ctrl.autoReconnect, onCheckedChange = { ctrl.setAutoReconnectPref(it) })
             }
             Row(
@@ -693,18 +1070,17 @@ private fun ServiceBluetoothScreen(ctrl: CameraController) {
             ) {
                 Text("PING: ${ctrl.pingResult}", color = p.emerald, fontSize = 11.sp)
                 Text(
-                    "MTU=${ctrl.mtuPayload} B  •  Ready=${if (ctrl.isBleReady) "IGEN" else "NEM"}",
+                    "MTU=${ctrl.mtuPayload} B · Kész=${if (ctrl.isBleReady) "IGEN" else "NEM"}",
                     color = p.textMuted,
                     fontSize = 11.sp
                 )
             }
         }
 
-        // Device list
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("TALÁLT ESZKÖZÖK (${ctrl.scanDevices.size})", color = p.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             TextButton(onClick = { showGatt = !showGatt }) {
-                Text(if (showGatt) "Eszközök" else "GATT (${ctrl.gattChars.size})", fontSize = 12.sp)
+                Text(if (showGatt) "Eszközlista" else "GATT csatornák (${ctrl.gattChars.size})", fontSize = 12.sp)
             }
         }
 
@@ -781,7 +1157,7 @@ private fun ServiceBluetoothScreen(ctrl: CameraController) {
 }
 
 // ============================================================================
-// 6. TERMINAL
+// 6. NAPLO / TERMINAL (OPCIONALIS HIBAKERESO)
 // ============================================================================
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -789,7 +1165,7 @@ private fun ServiceTerminalScreen(ctrl: CameraController, onCopyText: (String) -
     val p = LocalLeicaPalette.current
     var cmdInput by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
-    val quickCmds = remember { listOf("Q", "PING", "STAT", "CAL?", "AS", "OTF 0", "DIAG", "AP?", "ESP?") }
+    val quickCmds = remember { listOf("Q", "PING", "CAL?", "AP?", "APU=0", "AS", "OTF 0", "DIAG", "ESP?") }
     val eolLabels = remember { listOf("CRLF", "LF", "CR", "Nincs") }
 
     LaunchedEffect(ctrl.termLines.size) {
@@ -799,10 +1175,9 @@ private fun ServiceTerminalScreen(ctrl: CameraController, onCopyText: (String) -
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(12.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Quick command chips
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -825,7 +1200,6 @@ private fun ServiceTerminalScreen(ctrl: CameraController, onCopyText: (String) -
             }
         }
 
-        // Controls: HEX, EOL, Copy, Clear
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -853,7 +1227,6 @@ private fun ServiceTerminalScreen(ctrl: CameraController, onCopyText: (String) -
             }
         }
 
-        // Terminal output list
         Surface(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
@@ -885,12 +1258,11 @@ private fun ServiceTerminalScreen(ctrl: CameraController, onCopyText: (String) -
             }
         }
 
-        // Input bar
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = cmdInput,
                 onValueChange = { cmdInput = it },
-                placeholder = { Text("Parancs (pl. Q, MAN=160,20)", fontSize = 12.sp) },
+                placeholder = { Text("Parancs küldése (opcionális)", fontSize = 12.sp) },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
@@ -939,37 +1311,24 @@ private fun CompactSrvBtn(
     label: String,
     modifier: Modifier = Modifier,
     accent: Color? = null,
+    selected: Boolean = false,
     onClick: () -> Unit
 ) {
     val p = LocalLeicaPalette.current
-    val txtColor = accent ?: p.textPrimary
+    val fill = if (selected) (accent ?: p.leicaRed).copy(alpha = 0.25f) else p.bgElevated
+    val stroke = if (selected) (accent ?: p.leicaRed) else (accent?.copy(alpha = 0.55f) ?: p.borderSubtle)
+    val txtColor = if (selected) Color.White else (accent ?: p.textPrimary)
     Surface(
         modifier = modifier
             .height(40.dp)
             .clip(RoundedCornerShape(9.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(9.dp),
-        color = p.bgElevated,
-        border = BorderStroke(1.dp, accent?.copy(alpha = 0.55f) ?: p.borderSubtle)
+        color = fill,
+        border = BorderStroke(1.dp, stroke)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
-            Text(label, color = txtColor, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = txtColor, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-}
-
-@Composable
-private fun NumField(label: String, value: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
-    var txt by remember(value) { mutableStateOf(value.toString()) }
-    OutlinedTextField(
-        value = txt,
-        onValueChange = { s ->
-            txt = s
-            s.trim().toIntOrNull()?.let { onChange(it.coerceIn(0, 255)) }
-        },
-        label = { Text(label, fontSize = 10.sp) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = modifier
-    )
 }

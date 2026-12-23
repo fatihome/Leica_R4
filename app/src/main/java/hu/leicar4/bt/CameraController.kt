@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.text.SimpleDateFormat
+import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -19,6 +20,7 @@ import kotlin.math.roundToInt
 
 enum class DailyTab { VIEWFINDER, ROLL, COLOR }
 enum class ServiceSection { HUB, CAL, AP_CURVE, OTF_DIAG, TEST_MODE, BLUETOOTH, TERMINAL }
+enum class BannerKind { INFO, OK, WARN, ERR }
 
 data class ShutterStop(val label: String, val zev: Int, val sec: Double)
 data class ApertureStop(val label: String, val sdTenths: Int?, val fNum: Double?)
@@ -43,12 +45,16 @@ class CameraController(
     var nightMode by mutableStateOf(store.nightMode)
         private set
 
+    // Live Service Status Banner (shown clearly on every Service screen!)
+    var serviceBannerText by mutableStateOf("Készen áll — válassz műveletet.")
+    var serviceBannerKind by mutableStateOf(BannerKind.INFO)
+
     // Connection & BLE state
     var connText by mutableStateOf("Nincs csatlakozva")
     var isConnected by mutableStateOf(false)
     var isBleReady by mutableStateOf(false)
     var isScanning by mutableStateOf(false)
-    var fwVersion by mutableStateOf("v5.1")
+    var fwVersion by mutableStateOf("v5.3")
     var directMac by mutableStateOf(prefs.getString("last_mac", "") ?: "")
     var autoReconnect by mutableStateOf(store.autoReconnect)
     var useWriteNoRsp by mutableStateOf(true)
@@ -122,8 +128,9 @@ class CameraController(
     var asChannels by mutableStateOf(IntArray(10))
     var asHasData by mutableStateOf(false)
 
-    // Service: Calibration
-    var calRawLine by mutableStateOf("CAL: (nyomd meg a CAL? gombot)")
+    // Service: Calibration (EEPROM)
+    var calSynced by mutableStateOf(false)
+    var calRawLine by mutableStateOf("Még nincs kiolvasva a PIC-ből")
     var calC by mutableIntStateOf(83)
     var calS by mutableIntStateOf(72)
     var calO by mutableIntStateOf(10)
@@ -133,11 +140,28 @@ class CameraController(
     var calI by mutableIntStateOf(50)
     var calR by mutableIntStateOf(50)
     var calF by mutableIntStateOf(50)
+    var calM by mutableIntStateOf(2)
+    var calL by mutableIntStateOf(0)
 
-    // Service: AP Curve (8 points: AP0..AP7 = 0..-7 EV in 250 us steps)
+    // Service: AP Curve (8 points: AP0..AP7 = 0..-7 EV in 250 us steps) + Integrated White-Paper Wizard
+    val apWizDelaysUs = listOf(
+        0, 5000, 10000, 15000, 20000, 25000, 30000,
+        35000, 40000, 45000, 50000, 55000, 60000, -1
+    )
+    var apSynced by mutableStateOf(false)
+    var picApCount by mutableIntStateOf(8) // auto-detected on AP? (7 on v2.16, 8 on v2.17+)
+    var apRefReady by mutableStateOf(false)
     val apPoints = mutableStateListOf(4, 36, 70, 128, 161, 196, 231, 240)
-    var apFitInfo by mutableStateOf("Nyomd meg a Teszt gombot egy pontnál, vagy futtasd a TEST APERTURE-t!")
-    var apLastTestLine by mutableStateOf("Utolsó APU mérés: -")
+    var apFitInfo by mutableStateOf("Indítsd el fent a Fehér papíros automata kalibrátort a teljes 0..60 ms beméréshez!")
+    var apLastTestLine by mutableStateOf("Még nem futott rekeszteszt.")
+    var apSaving by mutableStateOf(false)
+    var apWizActive by mutableStateOf(false)
+    var apWizStep by mutableIntStateOf(0)
+    var apWizBusy by mutableStateOf(false)
+    var apWizDone by mutableStateOf(false)
+    var apWizSampleCount by mutableIntStateOf(0)
+    var apWizSummary by mutableStateOf("")
+    var apWizMaxClosedEv by mutableStateOf<Double?>(null)
     private val apTestSamples = LinkedHashMap<Int, Double>()
 
     // Service: OTF / DIAG / TEST
@@ -154,19 +178,29 @@ class CameraController(
     val termLines = mutableStateListOf<TermLine>()
     private var termSeq = 0L
 
-    // Internal polling & RX state
+    // Internal polling, command sequencing & RX state
     private var isResumed = false
     private var awaitingQ = false
     private var lastQSentMs = 0L
     private var lastQReplyMs = 0L
     private var pausePollUntilMs = 0L
     private var pendingUserCmd: Pair<String, Long>? = null
+    private var lastSentUserCmd = ""
+    private val batchQueue = ArrayDeque<String>()
+    private var batchWaitingAck = false
     private var pingSentMs = 0L
     private val rxLineBuf = StringBuilder()
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
     private val frameTsFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
 
     lateinit var ble: BleManager
+
+    private val batchFallbackRunnable = Runnable {
+        if (batchWaitingAck) {
+            batchWaitingAck = false
+            pumpBatchQueue()
+        }
+    }
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -183,7 +217,7 @@ class CameraController(
 
             val onViewfinder = !inServiceMode && dailyTab == DailyTab.VIEWFINDER
             val onCalRaw = inServiceMode && serviceSection == ServiceSection.CAL
-            if (isResumed && (onViewfinder || onCalRaw) && autoPoll &&
+            if (isResumed && (onViewfinder || onCalRaw) && autoPoll && !apSaving && !apWizActive && batchQueue.isEmpty() &&
                 ::ble.isInitialized && ble.isConnected && ble.isReady && !testActive && !timerRunning
             ) {
                 if (now >= pausePollUntilMs) {
@@ -233,6 +267,9 @@ class CameraController(
                 if (!connected) {
                     isBleReady = false
                     awaitingQ = false
+                    calSynced = false
+                    apSynced = false
+                    cancelBatch()
                 }
             },
             onScanningChanged = { scanning -> isScanning = scanning },
@@ -271,14 +308,49 @@ class CameraController(
             onReady = {
                 isBleReady = true
                 mtuPayload = ble.mtuPayload
-                // Only send first Q after CCCD Notify write succeeded!
+                setBanner("Bluetooth kapcsolat aktív és kész.", BannerKind.OK)
                 handler.postDelayed({
-                    if (ble.isReady) sendCmdSilent("Q")
-                }, 150L)
+                    if (ble.isReady) {
+                        when {
+                            inServiceMode && serviceSection == ServiceSection.CAL -> sendCmd("CAL?", pausePollMs = 1200L)
+                            inServiceMode && serviceSection == ServiceSection.AP_CURVE -> sendCmd("AP?", pausePollMs = 1200L)
+                            else -> sendCmdSilent("Q")
+                        }
+                    }
+                }, 180L)
             },
             onRxBytes = { bytes -> handleRx(bytes) },
             onSysLog = { msg -> appendTerm("SYS", msg) }
         )
+    }
+
+    fun setBanner(msg: String, kind: BannerKind) {
+        serviceBannerText = msg
+        serviceBannerKind = kind
+    }
+
+    fun openServiceSection(sec: ServiceSection) {
+        inServiceMode = true
+        serviceSection = sec
+        if (!isConnected || !isBleReady) {
+            setBanner("Nincs aktív Bluetooth kapcsolat — csatlakozz előbb a kamerához!", BannerKind.WARN)
+            return
+        }
+        when (sec) {
+            ServiceSection.CAL -> {
+                setBanner("EEPROM kalibráció kiolvasása (CAL?)...", BannerKind.INFO)
+                sendCmd("CAL?", pausePollMs = 1400L)
+            }
+            ServiceSection.AP_CURVE -> {
+                setBanner("Rekeszgörbe kiolvasása (AP?)...", BannerKind.INFO)
+                sendCmd("AP?", pausePollMs = 1400L)
+            }
+            ServiceSection.OTF_DIAG -> setBanner("OTF, zár- és fényszenzor teszt készen áll.", BannerKind.INFO)
+            ServiceSection.TEST_MODE -> setBanner("Válassz tesztblokkot az indításhoz.", BannerKind.INFO)
+            ServiceSection.BLUETOOTH -> setBanner("Bluetooth csatlakozás aktív ($connText).", BannerKind.OK)
+            ServiceSection.TERMINAL -> setBanner("Nyers soros/BLE napló.", BannerKind.INFO)
+            ServiceSection.HUB -> {}
+        }
     }
 
     fun onResume() {
@@ -329,13 +401,19 @@ class CameraController(
 
     fun connectDevice(item: BleDeviceItem) {
         saveMac(item.address)
+        setBanner("Csatlakozás: ${item.name}...", BannerKind.INFO)
         ble.connectBle(item.device)
     }
 
     fun connectDirectMac() {
         val mac = directMac.trim()
         onRequestPerms {
-            if (ble.connectByMac(mac)) saveMac(mac)
+            if (ble.connectByMac(mac)) {
+                saveMac(mac)
+                setBanner("Direkt csatlakozás: $mac...", BannerKind.INFO)
+            } else {
+                setBanner("Érvénytelen MAC cím vagy Bluetooth kikapcsolva.", BannerKind.ERR)
+            }
         }
     }
 
@@ -543,8 +621,8 @@ class CameraController(
     }
 
     fun fireShutterNow() {
-        if (!ble.isConnected || !ble.isReady) {
-            onToast("Nincs aktív BLE kapcsolat a kamerával!")
+        if (!ble.isConnected) {
+            onToast("Nincs Bluetooth kapcsolat — csatlakozz előbb!")
             return
         }
         if (!phoneManualMode) {
@@ -553,18 +631,23 @@ class CameraController(
         }
         val st = shutterStops[manShutterIdx.coerceIn(0, shutterStops.lastIndex)]
         val ap = apertureStops.getOrNull(manApertureIdx) ?: ApertureStop("Gyűrű", null, null)
-        val sdArg = ap.sdTenths?.toString() ?: "OFF"
+        // Backward-safe SD clamp (if older v2.16 only supports <=70, >70 maps to OFF = lens ring!)
+        val sdArg = when {
+            ap.sdTenths == null -> "OFF"
+            ap.sdTenths > 70 && picApCount < 8 -> "OFF"
+            else -> ap.sdTenths.toString()
+        }
         val fLog = ap.fNum?.let { formatFNumber(it) } ?: camFStr
         pendingManShot = PendingManShot(fLog, st.label, camEvStr, camIsoStr)
-        // Pause Q polling for the entire exposure duration + 3.5s safety margin!
         val waitMs = (st.sec * 1000.0).toLong().coerceAtLeast(1500L) + 3500L
         sendCmd("MAN=${st.zev},$sdArg", pausePollMs = waitMs)
     }
 
-    // --- Service Actions ---
+    // --- Guided Service Actions (Zero CLI required!) ---
     fun sendPing() {
         pingSentMs = System.currentTimeMillis()
         pingResult = "PING..."
+        setBanner("PING küldése...", BannerKind.INFO)
         sendCmd("PING", pausePollMs = 1000L)
     }
 
@@ -576,30 +659,55 @@ class CameraController(
 
     fun stepCalC(delta: Int) {
         calC = (calC + delta).coerceIn(0, 255)
-        sendCmd("SET:C=$calC", pausePollMs = 1000L)
+        setBanner("Alap fényerő C=$calC mentése EEPROM-ba...", BannerKind.INFO)
+        sendCmd("SET:C=$calC", pausePollMs = 1200L)
     }
 
     fun stepCalS(delta: Int) {
         calS = (calS + delta).coerceIn(0, 100)
-        sendCmd("SET:S=$calS", pausePollMs = 1000L)
+        setBanner("Spot kompenzáció S=$calS mentése EEPROM-ba...", BannerKind.INFO)
+        sendCmd("SET:S=$calS", pausePollMs = 1200L)
+    }
+
+    fun setMeasMode(m: Int) {
+        calM = m.coerceIn(0, 2)
+        setBanner("Fénymérési mód M=$calM mentése...", BannerKind.INFO)
+        sendCmd("SET:M=$calM", pausePollMs = 1200L)
+    }
+
+    fun setLogMode(l: Int) {
+        calL = l.coerceIn(0, 2)
+        setBanner("Telemetria mód L=$calL mentése...", BannerKind.INFO)
+        sendCmd("SET:L=$calL", pausePollMs = 1200L)
     }
 
     fun matchExternalEv(refStr: String) {
         val ref = refStr.trim().replace(",", ".").toDoubleOrNull()
         val cur = camEvVal
         if (ref == null || cur == null) {
-            onToast("Adj meg EV100 értéket és mérj előbb Q-val!")
+            setBanner("Írj be érvényes EV100 értéket és mérj előbb Q-val!", BannerKind.WARN)
+            onToast("Adj meg EV100 értéket és mérj előbb!")
             return
         }
         val diffTenths = ((ref - cur) * 10.0).roundToInt()
         calC = (calC + diffTenths).coerceIn(0, 255)
-        sendCmd("SET:C=$calC", pausePollMs = 1000L)
-        onToast("Korrekció: ${if (diffTenths >= 0) "+" else ""}${diffTenths / 10.0} FÉ → C=$calC")
+        val sign = if (diffTenths >= 0) "+" else ""
+        setBanner("Igazítás ($sign${diffTenths / 10.0} FÉ → C=$calC) mentése...", BannerKind.INFO)
+        sendCmd("SET:C=$calC", pausePollMs = 1200L)
     }
 
     fun sendAllSetCal() {
         val cmd = "SET:C=$calC,S=$calS,Z=$calZ,D=$calD,I=$calI,R=$calR,F=$calF,O=$calO,T=$calT"
-        sendCmd(cmd, pausePollMs = 1500L)
+        setBanner("Összes kalibrációs regiszter mentése EEPROM-ba...", BannerKind.INFO)
+        sendCmd(cmd, pausePollMs = 1800L)
+    }
+
+    fun restoreFactoryDefaults() {
+        setBanner("Bemért gyári alap visszaállítása (DEF)...", BannerKind.INFO)
+        sendCmd("DEF", pausePollMs = 2200L)
+        handler.postDelayed({
+            if (ble.isConnected) sendCmd("AP?", pausePollMs = 1200L)
+        }, 700L)
     }
 
     fun updateApPoint(idx: Int, value: Int) {
@@ -608,33 +716,183 @@ class CameraController(
         }
     }
 
+    // 1-tap guided Aperture diagnostics (replaces manual Terminal commands!)
+    fun testApertureOpenZero() {
+        apLastTestLine = "0 µs Nyitva (Ref) teszt fut..."
+        setBanner("0 µs nyitott rekesz teszt (APU=0) — nézd a lamellákat!", BannerKind.INFO)
+        sendCmd("APU=0", pausePollMs = 4500L)
+    }
+
+    fun testApertureClosedOff() {
+        apLastTestLine = "Teljes zárás (OFF) teszt fut..."
+        setBanner("Teljes zárás teszt (APU=OFF)...", BannerKind.INFO)
+        sendCmd("APU=OFF", pausePollMs = 4500L)
+    }
+
+    fun testManualOpenShot() {
+        apLastTestLine = "MAN 1/125s + 0 FÉ (nyitva) teszt fut..."
+        setBanner("Manuális kioldás próba (1/125s, 0 FÉ nyitva)...", BannerKind.INFO)
+        sendCmd("MAN=160,0", pausePollMs = 4000L)
+    }
+
     fun testApPoint(idx: Int) {
         if (idx !in apPoints.indices) return
         val us = apPoints[idx] * 250
-        apLastTestLine = "AP$idx teszt ($us µs) fut..."
+        val msStr = String.format(Locale.US, "%.2f ms", us / 1000.0)
+        apLastTestLine = "AP$idx teszt ($msStr) fut..."
+        setBanner("AP$idx (-$idx FÉ, $msStr) teszt fut — felhúzott zár kell!", BannerKind.INFO)
         sendCmd("APU=$us", pausePollMs = 4500L)
     }
 
     fun saveApCurve() {
-        val cmds = (0..7).map { "AP$it=${apPoints[it]}" } + "SAVE"
-        pausePollUntilMs = System.currentTimeMillis() + 3000L
-        cmds.forEachIndexed { i, c ->
-            handler.postDelayed({ sendCmdNow(c, pausePollMs = 1500L) }, i * 150L)
+        if (!ble.isConnected) {
+            setBanner("Nincs Bluetooth kapcsolat — nem lehet menteni!", BannerKind.ERR)
+            onToast("Nincs Bluetooth kapcsolat!")
+            return
         }
+        cancelBatch()
+        apSaving = true
+        val count = picApCount.coerceIn(7, 8)
+        for (i in 0 until count) {
+            batchQueue.addLast("AP$i=${apPoints[i]}")
+        }
+        batchQueue.addLast("SAVE")
+        batchQueue.addLast("AP?")
+        setBanner("Rekeszgörbe mentése EEPROM-ba (AP0..AP${count - 1} + SAVE)...", BannerKind.INFO)
+        pumpBatchQueue()
+    }
+
+    private fun cancelBatch() {
+        handler.removeCallbacks(batchFallbackRunnable)
+        batchQueue.clear()
+        batchWaitingAck = false
+        apSaving = false
+    }
+
+    private fun pumpBatchQueue() {
+        if (batchWaitingAck) return
+        val next = batchQueue.pollFirst()
+        if (next == null) {
+            apSaving = false
+            return
+        }
+        batchWaitingAck = true
+        sendCmdNow(next, pausePollMs = 2000L)
+        handler.removeCallbacks(batchFallbackRunnable)
+        handler.postDelayed(batchFallbackRunnable, 450L)
+    }
+
+    private fun onBatchAckReceived() {
+        if (!batchWaitingAck) return
+        handler.removeCallbacks(batchFallbackRunnable)
+        batchWaitingAck = false
+        handler.postDelayed({ pumpBatchQueue() }, 60L)
+    }
+
+    // --- Integrated White-Paper Automatic Aperture Calibration Wizard ---
+    fun startApWizard() {
+        if (!ble.isConnected) {
+            setBanner("Nincs aktív Bluetooth kapcsolat — csatlakozz előbb a kamerához!", BannerKind.ERR)
+            onToast("Nincs Bluetooth kapcsolat!")
+            return
+        }
+        apTestSamples.clear()
+        apWizSampleCount = 0
+        apWizSummary = ""
+        apWizMaxClosedEv = null
+        apWizStep = 0
+        apWizBusy = false
+        apWizDone = false
+        apWizActive = true
+        setBanner("Fehér papíros kalibrátor aktív — 1/${apWizDelaysUs.size}: húzd fel a zárat és nyomd meg a Mérés gombot!", BannerKind.INFO)
+    }
+
+    fun apWizStepTitle(step: Int = apWizStep): String {
+        val dly = apWizDelaysUs.getOrElse(step) { -1 }
+        return when {
+            dly == 0 -> "0 ms — Nyitott referencia (0 FÉ)"
+            dly < 0 -> "OFF — Teljes zárás kontroll"
+            else -> "${dly / 1000} ms — Rekeszmérés"
+        }
+    }
+
+    fun measureApWizardStep() {
+        if (!apWizActive || apWizBusy) return
+        if (!ble.isConnected) {
+            setBanner("Nincs Bluetooth kapcsolat!", BannerKind.ERR)
+            return
+        }
+        val dly = apWizDelaysUs.getOrElse(apWizStep) { -1 }
+        apWizBusy = true
+        val cmd = if (dly < 0) "APU=OFF" else "APU=$dly"
+        val lbl = apWizStepTitle(apWizStep)
+        apLastTestLine = "Mérés fut: $lbl..."
+        setBanner("Lépés ${apWizStep + 1}/${apWizDelaysUs.size} ($lbl) mérése...", BannerKind.INFO)
+        sendCmd(cmd, pausePollMs = 5000L)
+    }
+
+    fun skipApWizardStep() {
+        if (!apWizActive) return
+        apWizBusy = false
+        if (apWizStep + 1 < apWizDelaysUs.size) {
+            apWizStep++
+            setBanner("Lépés kihagyva — következik: ${apWizStep + 1}/${apWizDelaysUs.size} (${apWizStepTitle()})", BannerKind.INFO)
+        } else {
+            finishApWizard()
+        }
+    }
+
+    fun prevApWizardStep() {
+        if (!apWizActive) return
+        apWizBusy = false
+        if (apWizStep > 0) {
+            apWizStep--
+            setBanner("Visszalépve: ${apWizStep + 1}/${apWizDelaysUs.size} (${apWizStepTitle()})", BannerKind.INFO)
+        }
+    }
+
+    fun cancelApWizard() {
+        apWizActive = false
+        apWizBusy = false
+        setBanner("Fehér papíros kalibrátor leállítva.", BannerKind.INFO)
+    }
+
+    fun finishApWizard() {
+        apWizActive = false
+        apWizBusy = false
+        if (apTestSamples.size >= 3) {
+            computeApFromTestSamples()
+            apWizDone = true
+        } else {
+            setBanner("Túl kevés mért pont (${apTestSamples.size}/3) a görbeszámításhoz.", BannerKind.WARN)
+        }
+    }
+
+    private fun refreshApWizSummary() {
+        apWizSampleCount = apTestSamples.size
+        val parts = apTestSamples.entries.sortedBy { it.key }.map { (us, ev) ->
+            "${us / 1000}ms:${String.format(Locale.US, "-%.1f", ev)}"
+        }.toMutableList()
+        apWizMaxClosedEv?.let { mx ->
+            parts.add("OFF:${String.format(Locale.US, "-%.1f", mx)}")
+        }
+        apWizSummary = parts.joinToString("  |  ")
     }
 
     fun computeApFromTestSamples() {
         if (apTestSamples.size < 3) {
-            onToast("Futtasd előbb a TEST APERTURE tesztet (min. 3 pont)!")
+            setBanner("Legalább 3 mért pont kell — indítsd el a Fehér papíros kalibrátort!", BannerKind.WARN)
+            onToast("Legalább 3 mért pont kell a görbeszámításhoz!")
             return
         }
         val sorted = apTestSamples.entries.sortedBy { it.key }
+        var prevSteps = 0
         for (stop in 0..7) {
             val targetEv = stop.toDouble()
             val hiIdx = sorted.indexOfFirst { it.value >= targetEv }
             val delayUs = when {
                 stop == 0 -> 1000.0
-                hiIdx < 0 -> sorted.last().key.toDouble()
+                hiIdx < 0 -> 60000.0
                 hiIdx == 0 -> sorted.first().key.toDouble()
                 else -> {
                     val p0 = sorted[hiIdx - 1]
@@ -644,14 +902,20 @@ class CameraController(
                     p0.key + frac * (p1.key - p0.key)
                 }
             }
-            apPoints[stop] = (delayUs / 250.0).roundToInt().coerceIn(0, 240)
+            var steps = (delayUs / 250.0).roundToInt().coerceIn(0, 240)
+            if (stop > 0 && steps < prevSteps) steps = prevSteps
+            apPoints[stop] = steps
+            prevSteps = steps
         }
-        apFitInfo = "Görbe kiszámolva ${sorted.size} pontból — nyomd meg a Mentés gombot!"
+        val maxEvStr = apWizMaxClosedEv?.let { String.format(Locale.US, " (max zárás: -%.1f FÉ)", it) } ?: ""
+        apFitInfo = "Görbe kiszámolva ${sorted.size} mért pontból$maxEvStr — ellenőrizd és mentsd EEPROM-ba!"
+        setBanner("Görbe kész (${sorted.size} pontból)$maxEvStr — nyomd meg a Mentés EEPROM-ba gombot!", BannerKind.OK)
     }
 
     fun startTestBlock(cmd: String) {
         if (cmd == "TEST APERTURE") apTestSamples.clear()
         testActive = true
+        setBanner("Teszt blokk indítva: $cmd", BannerKind.INFO)
         sendCmd(cmd, pausePollMs = 2000L)
     }
 
@@ -671,8 +935,12 @@ class CameraController(
     }
 
     fun sendCmd(cmd: String, pausePollMs: Long = 1500L) {
+        if (!ble.isConnected) {
+            setBanner("Nincs aktív Bluetooth kapcsolat! Nyisd meg a Bluetooth menüt.", BannerKind.ERR)
+            onToast("Nincs Bluetooth kapcsolat!")
+            return
+        }
         if (cmd != "Q" && awaitingQ && (System.currentTimeMillis() - lastQSentMs) < 1350L) {
-            // Wait for in-flight Q reply so PIC never drops the user command!
             pendingUserCmd = cmd to pausePollMs
             pausePollUntilMs = System.currentTimeMillis() + pausePollMs
             return
@@ -682,10 +950,14 @@ class CameraController(
 
     private fun sendCmdNow(cmd: String, pausePollMs: Long) {
         pausePollUntilMs = System.currentTimeMillis() + pausePollMs
+        if (cmd != "Q") lastSentUserCmd = cmd
         val payload = buildPayload(cmd)
         if (ble.send(payload)) {
             txTotalBytes += payload.size
             appendTerm("TX", if (termHex) toHex(payload) else cmd)
+        } else {
+            setBanner("BLE küldési hiba — ellenőrizd a Bluetooth kapcsolatot!", BannerKind.ERR)
+            onToast("BLE küldési hiba!")
         }
     }
 
@@ -711,11 +983,35 @@ class CameraController(
     private fun parseLine(line: String) {
         if (line.startsWith("LEICA_R4_")) {
             fwVersion = line.removePrefix("LEICA_R4_")
+            setBanner("Kamera elindult: $fwVersion", BannerKind.OK)
             return
         }
         if (line == "PONG" && pingSentMs > 0L) {
             val rtt = System.currentTimeMillis() - pingSentMs
             pingResult = "OK ($rtt ms)"
+            setBanner("PING sikeres: $rtt ms (kétirányú kapcsolat hibátlan).", BannerKind.OK)
+            return
+        }
+        if (line == "ERR:CMD") {
+            cancelBatch()
+            apWizBusy = false
+            val hint = if (lastSentUserCmd.startsWith("AP7") || lastSentUserCmd.startsWith("MAN=")) {
+                "Parancs elutasítva ($lastSentUserCmd) — ellenőrizd, hogy a PIC-en V2.17 fut-e!"
+            } else {
+                "Parancs hiba (ERR:CMD) ennél: $lastSentUserCmd"
+            }
+            setBanner(hint, BannerKind.ERR)
+            apLastTestLine = "Hiba: $hint"
+            onToast(hint)
+            return
+        }
+        if (line == "ERR:SYNC" || line == "EVT:SYNC_ERR") {
+            pausePollUntilMs = System.currentTimeMillis() + 300L
+            pendingManShot = null
+            apWizBusy = false
+            setBanner("A zár nincs felhúzva! Húzd fel a felhúzókart és próbáld újra.", BannerKind.ERR)
+            apLastTestLine = "Hiba: a zár nincs felhúzva (ERR:SYNC)!"
+            onToast("A zár nincs felhúzva! (SYNC)")
             return
         }
         if (line == "OK:MAN") {
@@ -723,6 +1019,10 @@ class CameraController(
             val shot = pendingManShot
             pendingManShot = null
             shotFlashPulse++
+            setBanner("Manuális expozíció sikeres ($lastSentUserCmd).", BannerKind.OK)
+            if (lastSentUserCmd == "MAN=160,0") {
+                apLastTestLine = "MAN 1/125s + 0 FÉ (nyitva): OK!"
+            }
             if (shot != null && autoLogShots) {
                 addFrame("MAN", shot.fLabel, shot.tLabel, shot.ev, shot.iso, "Mobil")
             } else {
@@ -730,10 +1030,31 @@ class CameraController(
             }
             return
         }
-        if (line == "ERR:SYNC" || line == "EVT:SYNC_ERR") {
+        if (line == "OK:SAVE") {
+            setBanner("Beállítások elmentve a PIC EEPROM-ba!", BannerKind.OK)
+            onBatchAckReceived()
+            return
+        }
+        if (line == "OK:DEF") {
+            setBanner("Bemért gyári alap visszaállítva és elmentve EEPROM-ba!", BannerKind.OK)
+            return
+        }
+        if (line == "OK:SET") {
+            setBanner("Kalibráció alkalmazva és mentve EEPROM-ba!", BannerKind.OK)
+            return
+        }
+        if (line.startsWith("OK:AP") && !line.startsWith("OK:APU=")) {
+            onBatchAckReceived()
+            return
+        }
+        if (line.startsWith("OK:SHU=") || line.startsWith("OK:SHM=")) {
+            setBanner("Záridő teszt sikeres: ${line.removePrefix("OK:")}", BannerKind.OK)
             pausePollUntilMs = System.currentTimeMillis() + 300L
-            pendingManShot = null
-            onToast("A zár nincs felhúzva! (SYNC)")
+            return
+        }
+        if (line.startsWith("OK:APU=")) {
+            parseApuResult(line.removePrefix("OK:APU="))
+            pausePollUntilMs = System.currentTimeMillis() + 300L
             return
         }
         if (line.startsWith("Q:")) {
@@ -744,11 +1065,6 @@ class CameraController(
                 pendingUserCmd = null
                 handler.postDelayed({ sendCmdNow(uCmd, uPause) }, 30L)
             }
-            return
-        }
-        if (line.startsWith("OK:APU=")) {
-            apLastTestLine = line.removePrefix("OK:")
-            pausePollUntilMs = System.currentTimeMillis() + 300L
             return
         }
         if (line.startsWith("EVT:SHOT ")) {
@@ -762,31 +1078,94 @@ class CameraController(
         }
         if (line.startsWith("CSV:")) { parseCsvFallback(line.removePrefix("CSV:")); return }
         if (line.startsWith("CAL:")) { parseCalLine(line); return }
-        if (line.startsWith("AP:")) { parseApLine(line.removePrefix("AP:")); return }
+        if (line.startsWith("AP:")) {
+            parseApLine(line.removePrefix("AP:"))
+            onBatchAckReceived()
+            return
+        }
         if (line.startsWith("AS:")) { parseAsLine(line.removePrefix("AS:")); return }
         if (line.startsWith("OTF_PRE:")) { otfPre = line.removePrefix("OTF_PRE:"); return }
         if (line.startsWith("OTF_TIM:")) { otfTim = line.removePrefix("OTF_TIM:"); return }
         if (line.startsWith("OTF_FLM:")) {
             otfFlm = line.removePrefix("OTF_FLM:")
+            setBanner("OTF mérés kész.", BannerKind.OK)
             pausePollUntilMs = System.currentTimeMillis() + 300L
             return
         }
         if (line.startsWith("DIAG:")) {
             diagLine = line.removePrefix("DIAG:")
+            setBanner("6-sávos fényszenzor DIAG kész.", BannerKind.OK)
             pausePollUntilMs = System.currentTimeMillis() + 300L
             return
         }
         if (line.startsWith("ASK:") || line.startsWith("T:") || line.startsWith("=== TEST_")) {
             testPrompt = line
             if (line.contains("TEST_START")) testActive = true
-            if (line.contains("TEST_END") || line.contains("TEST_ABORT")) testActive = false
+            if (line.contains("TEST_END") || line.contains("TEST_ABORT")) {
+                testActive = false
+                setBanner("Teszt mód befejezve.", BannerKind.OK)
+            }
             captureApertureTestSample(line)
             return
         }
         if (line.startsWith("OK:ZERO")) {
             calRawLine = line
+            setBanner("Sötétpadló (ZERO) bemérve és mentve: ${line.removePrefix("OK:")}", BannerKind.OK)
             pausePollUntilMs = System.currentTimeMillis() + 300L
             onToast("Sötétpadló (ZERO) mentve!")
+        }
+    }
+
+    private fun parseApuResult(body: String) {
+        // Format: 00000,SYNC=65535,R3,RAW=0611,NET=0607,EV=145,DEV=+000  OR  OFF,SYNC=...
+        apWizBusy = false
+        val parts = body.split(",")
+        val dlyRaw = parts.firstOrNull() ?: "-"
+        val dlyUs = if (dlyRaw == "OFF") null else dlyRaw.toIntOrNull()
+        val dlyHuman = if (dlyRaw == "OFF") "OFF (gyűrűig)"
+        else dlyUs?.let { us ->
+            if (us == 0) {
+                apRefReady = true
+                "0 µs (Nyitva Ref)"
+            } else String.format(Locale.US, "%.2f ms", us / 1000.0)
+        } ?: dlyRaw
+
+        val kv = LinkedHashMap<String, String>()
+        parts.drop(1).forEach { tok ->
+            val eq = tok.indexOf('=')
+            if (eq > 0) kv[tok.substring(0, eq)] = tok.substring(eq + 1)
+        }
+        val devRaw = kv["DEV"] ?: "---"
+        val devTenths = devRaw.toIntOrNull()
+        val devHuman = devTenths?.let { d10 ->
+            String.format(Locale.US, "%+.1f FÉ", d10 / 10.0)
+        } ?: "nincs Ref (előbb 0 ms kell!)"
+        val evVal = kv["EV"] ?: "-"
+
+        // Capture sample for automatic curve fitting
+        if (devTenths != null) {
+            if (dlyUs != null) {
+                apTestSamples[dlyUs] = abs(devTenths) / 10.0
+            } else if (dlyRaw == "OFF") {
+                apWizMaxClosedEv = abs(devTenths) / 10.0
+            }
+            refreshApWizSummary()
+        }
+
+        apLastTestLine = "Idő: $dlyHuman  •  Eltérés: $devHuman  (EV=$evVal)"
+
+        if (apWizActive) {
+            if (apWizStep + 1 < apWizDelaysUs.size) {
+                apWizStep++
+                setBanner(
+                    "OK ($dlyHuman → $devHuman). Húzd fel a zárat a(z) ${apWizStep + 1}/${apWizDelaysUs.size}. lépéshez (${apWizStepTitle()})!",
+                    BannerKind.OK
+                )
+            } else {
+                finishApWizard()
+            }
+        } else {
+            setBanner("Rekeszteszt kész — $apLastTestLine", BannerKind.OK)
         }
     }
 
@@ -832,7 +1211,7 @@ class CameraController(
                 3 -> "R3 (64ms)"; 4 -> "R4 (256ms)"; 5 -> "R5 (1024ms)"
                 else -> "-"
             }
-            rawTelemetryText = "Sáv: $rTxt  |  RAW=${raw ?: "-"}  NET=${net ?: "-"}\nZEV=${zev ?: "-"}  |  SD=${sd ?: "-"}  |  M3=${m3 ?: "-"}"
+            rawTelemetryText = "Mód: $mod  |  EV100: $ev  |  Sáv: $rTxt\nRAW=${raw ?: "-"}  NET=${net ?: "-"}  |  ZEV=${zev ?: "-"}  SD=${sd ?: "-"}"
         }
 
         if (isShotEvent) {
@@ -857,6 +1236,7 @@ class CameraController(
 
     private fun parseCalLine(line: String) {
         calRawLine = line
+        calSynced = true
         line.removePrefix("CAL:").split(",").forEach { kv ->
             val p = kv.split("=")
             if (p.size == 2) {
@@ -871,12 +1251,16 @@ class CameraController(
                     "Z" -> calZ = v
                     "D" -> calD = v
                     "S" -> calS = v
+                    "M" -> calM = v
+                    "L" -> calL = v
                 }
             }
         }
+        setBanner("EEPROM kiolvasva (C=$calC, S=$calS, D0=$calZ, D4=$calD, M=$calM, L=$calL).", BannerKind.OK)
     }
 
     private fun parseApLine(body: String) {
+        var count = 0
         body.split(",").forEach { kv ->
             val p = kv.split("=")
             if (p.size == 2) {
@@ -884,9 +1268,18 @@ class CameraController(
                 val v = p[1].trimStart('0').ifEmpty { "0" }.toIntOrNull()
                 if (idx != null && v != null && idx in apPoints.indices) {
                     apPoints[idx] = v.coerceIn(0, 240)
+                    count++
                 }
             }
         }
+        if (count in 7..8) picApCount = count
+        apSynced = true
+        val msg = if (count < 8) {
+            "Rekeszgörbe kiolvasva ($count pont — régi PIC FW; frissítsd V2.17-re 8 ponthoz)."
+        } else {
+            "Rekeszgörbe kiolvasva a PIC EEPROM-ból (AP0..AP7)."
+        }
+        setBanner(msg, if (count < 8) BannerKind.WARN else BannerKind.OK)
     }
 
     private fun captureApertureTestSample(line: String) {
@@ -895,7 +1288,8 @@ class CameraController(
         val dlyUs = apuStr.toIntOrNull() ?: return
         val devTenths = line.substringAfter("DEV=", "").trim().toIntOrNull() ?: return
         apTestSamples[dlyUs] = abs(devTenths) / 10.0
-        apFitInfo = "TEST APERTURE pontok gyűjtve: ${apTestSamples.size} db"
+        refreshApWizSummary()
+        apFitInfo = "Rekesz OTF pontok gyűjtve: ${apTestSamples.size} db"
     }
 
     private fun parseAsLine(body: String) {
@@ -982,6 +1376,7 @@ class CameraController(
 
     fun release() {
         stopTimer()
+        cancelBatch()
         handler.removeCallbacks(pollRunnable)
         ble.release()
     }
