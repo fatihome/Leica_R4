@@ -520,6 +520,7 @@ fun RetroSpectrumChart(
 @Composable
 fun RetroApertureCurveChart(
     points: List<Int>,
+    xLabels: List<String>,
     modifier: Modifier = Modifier
 ) {
     val p = LocalLeicaPalette.current
@@ -535,7 +536,7 @@ fun RetroApertureCurveChart(
             .border(1.dp, p.borderSubtle, RoundedCornerShape(12.dp))
     ) {
         val d = density.density
-        val padL = 28f * d
+        val padL = 30f * d
         val padR = 16f * d
         val padT = 20f * d
         val padB = 24f * d
@@ -549,7 +550,7 @@ fun RetroApertureCurveChart(
         }
         val valPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
             textAlign = AndroidPaint.Align.CENTER
-            textSize = 8.5f * d
+            textSize = 9f * d
             color = p.brass.toArgb()
             isFakeBoldText = true
         }
@@ -558,7 +559,7 @@ fun RetroApertureCurveChart(
             val y = bottom - ch * (i / 3f)
             drawLine(p.borderSubtle.copy(alpha = 0.6f), Offset(padL, y), Offset(size.width - padR, y), 1f * d)
             lblPaint.textAlign = AndroidPaint.Align.RIGHT
-            drawContext.canvas.nativeCanvas.drawText("${i * 20}", padL - 5f * d, y + 3f * d, lblPaint)
+            drawContext.canvas.nativeCanvas.drawText("${i * 80}", padL - 5f * d, y + 3f * d, lblPaint)
         }
 
         val denom = (count - 1).toFloat()
@@ -566,20 +567,20 @@ fun RetroApertureCurveChart(
         lblPaint.textAlign = AndroidPaint.Align.CENTER
         for (i in 0 until count) {
             val x = padL + cw * (i / denom)
-            val ms = (points.getOrElse(i) { 0 }.coerceIn(0, 240)) * 0.25f
-            val y = bottom - ch * (ms / 60f).coerceIn(0f, 1f)
+            val v = points.getOrElse(i) { 0 }.coerceIn(0, 240)
+            val y = bottom - ch * (v / 240f).coerceIn(0f, 1f)
             if (i == 0) curvePath.moveTo(x, y) else curvePath.lineTo(x, y)
-            val xLbl = if (i == 0) "0" else "-$i"
+            val xLbl = xLabels.getOrElse(i) { if (i == 0) "0" else "-$i" }
             drawContext.canvas.nativeCanvas.drawText(xLbl, x, bottom + 15f * d, lblPaint)
         }
         drawPath(curvePath, color = p.leicaRed, style = Stroke(width = 2.5f * d, cap = StrokeCap.Round))
 
         for (i in 0 until count) {
             val x = padL + cw * (i / denom)
-            val ms = (points.getOrElse(i) { 0 }.coerceIn(0, 240)) * 0.25f
-            val y = bottom - ch * (ms / 60f).coerceIn(0f, 1f)
+            val v = points.getOrElse(i) { 0 }.coerceIn(0, 240)
+            val y = bottom - ch * (v / 240f).coerceIn(0f, 1f)
             drawCircle(color = p.ledRed, radius = 4.0f * d, center = Offset(x, y))
-            drawContext.canvas.nativeCanvas.drawText(String.format("%.1f", ms), x, y - 7f * d, valPaint)
+            drawContext.canvas.nativeCanvas.drawText(v.toString(), x, y - 7f * d, valPaint)
         }
     }
 }

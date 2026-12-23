@@ -26,6 +26,14 @@ data class ShutterStop(val label: String, val zev: Int, val sec: Double)
 data class ApertureStop(val label: String, val sdTenths: Int?, val fNum: Double?)
 data class PendingManShot(val fLabel: String, val tLabel: String, val ev: String, val iso: String)
 data class TermLine(val id: Long, val ts: String, val tag: String, val text: String)
+data class ApSample(
+    val delayUs: Int?,
+    val ev: Int?,
+    val devTenths: Int?,
+    val range: String,
+    val raw: String,
+    val net: String
+)
 
 class CameraController(
     context: Context,
@@ -54,7 +62,7 @@ class CameraController(
     var isConnected by mutableStateOf(false)
     var isBleReady by mutableStateOf(false)
     var isScanning by mutableStateOf(false)
-    var fwVersion by mutableStateOf("v5.3")
+    var fwVersion by mutableStateOf("v5.4")
     var directMac by mutableStateOf(prefs.getString("last_mac", "") ?: "")
     var autoReconnect by mutableStateOf(store.autoReconnect)
     var useWriteNoRsp by mutableStateOf(true)
@@ -161,8 +169,13 @@ class CameraController(
     var apWizDone by mutableStateOf(false)
     var apWizSampleCount by mutableIntStateOf(0)
     var apWizSummary by mutableStateOf("")
+    var apWizError by mutableStateOf<String?>(null)
+    var apWizRefEv by mutableStateOf<Int?>(null)
+    var apWizClosedEv by mutableStateOf<Int?>(null)
     var apWizMaxClosedEv by mutableStateOf<Double?>(null)
+    private var lastTestedApLabel: String? = null
     private val apTestSamples = LinkedHashMap<Int, Double>()
+    private val apRawSamples = LinkedHashMap<Int, ApSample>()
 
     // Service: OTF / DIAG / TEST
     var otfPre by mutableStateOf("-")
@@ -553,6 +566,14 @@ class CameraController(
         return if (v >= 10.0) v.roundToInt().toString() else String.format(Locale.US, "%.1f", v)
     }
 
+    fun apStopAxisLabel(stopIdx: Int): String {
+        val f0 = activeLens().maxAperture.coerceIn(1.0, 8.0)
+        val fVal = f0 * 2.0.pow(stopIdx / 2.0)
+        return formatFNumber(fVal)
+    }
+
+    fun apStopFLabel(stopIdx: Int): String = "f/${apStopAxisLabel(stopIdx)}"
+
     fun manualDiffEv(): Double? {
         val ev100 = camEvVal ?: return null
         val iso = camIsoVal ?: return null
@@ -718,29 +739,27 @@ class CameraController(
 
     // 1-tap guided Aperture diagnostics (replaces manual Terminal commands!)
     fun testApertureOpenZero() {
-        apLastTestLine = "0 µs Nyitva (Ref) teszt fut..."
-        setBanner("0 µs nyitott rekesz teszt (APU=0) — nézd a lamellákat!", BannerKind.INFO)
+        lastTestedApLabel = "Nyitva (0)"
+        apLastTestLine = "Nyitva (0) mérés fut..."
+        setBanner("Nyitott rekesz próba (APU=0) — nézd a lamellákat és az EV/NET értéket!", BannerKind.INFO)
         sendCmd("APU=0", pausePollMs = 4500L)
     }
 
     fun testApertureClosedOff() {
-        apLastTestLine = "Teljes zárás (OFF) teszt fut..."
-        setBanner("Teljes zárás teszt (APU=OFF)...", BannerKind.INFO)
+        lastTestedApLabel = "Zárva (OFF)"
+        apLastTestLine = "Zárva (OFF) mérés fut..."
+        setBanner("Teljes zárás próba (APU=OFF)...", BannerKind.INFO)
         sendCmd("APU=OFF", pausePollMs = 4500L)
-    }
-
-    fun testManualOpenShot() {
-        apLastTestLine = "MAN 1/125s + 0 FÉ (nyitva) teszt fut..."
-        setBanner("Manuális kioldás próba (1/125s, 0 FÉ nyitva)...", BannerKind.INFO)
-        sendCmd("MAN=160,0", pausePollMs = 4000L)
     }
 
     fun testApPoint(idx: Int) {
         if (idx !in apPoints.indices) return
-        val us = apPoints[idx] * 250
-        val msStr = String.format(Locale.US, "%.2f ms", us / 1000.0)
-        apLastTestLine = "AP$idx teszt ($msStr) fut..."
-        setBanner("AP$idx (-$idx FÉ, $msStr) teszt fut — felhúzott zár kell!", BannerKind.INFO)
+        val valInt = apPoints[idx]
+        val us = valInt * 250
+        val fLbl = apStopFLabel(idx)
+        lastTestedApLabel = "$fLbl ($valInt)"
+        apLastTestLine = "$fLbl (érték: $valInt) próba fut..."
+        setBanner("$fLbl (érték: $valInt) próba fut — felhúzott zár kell!", BannerKind.INFO)
         sendCmd("APU=$us", pausePollMs = 4500L)
     }
 
@@ -797,22 +816,26 @@ class CameraController(
             return
         }
         apTestSamples.clear()
+        apRawSamples.clear()
         apWizSampleCount = 0
         apWizSummary = ""
+        apWizError = null
+        apWizRefEv = null
+        apWizClosedEv = null
         apWizMaxClosedEv = null
         apWizStep = 0
         apWizBusy = false
         apWizDone = false
         apWizActive = true
-        setBanner("Fehér papíros kalibrátor aktív — 1/${apWizDelaysUs.size}: húzd fel a zárat és nyomd meg a Mérés gombot!", BannerKind.INFO)
+        setBanner("Kalibrátor elindítva — 1/${apWizDelaysUs.size}: húzd fel a zárat és nyomd meg a Mérés gombot!", BannerKind.INFO)
     }
 
     fun apWizStepTitle(step: Int = apWizStep): String {
         val dly = apWizDelaysUs.getOrElse(step) { -1 }
         return when {
-            dly == 0 -> "0 ms — Nyitott referencia (0 FÉ)"
-            dly < 0 -> "OFF — Teljes zárás kontroll"
-            else -> "${dly / 1000} ms — Rekeszmérés"
+            dly == 0 -> "0 (Nyitott referencia)"
+            dly < 0 -> "OFF (Teljes zárás)"
+            else -> "Lépés ${dly / 250} (érték)"
         }
     }
 
@@ -826,8 +849,9 @@ class CameraController(
         apWizBusy = true
         val cmd = if (dly < 0) "APU=OFF" else "APU=$dly"
         val lbl = apWizStepTitle(apWizStep)
+        lastTestedApLabel = lbl
         apLastTestLine = "Mérés fut: $lbl..."
-        setBanner("Lépés ${apWizStep + 1}/${apWizDelaysUs.size} ($lbl) mérése...", BannerKind.INFO)
+        setBanner("Mérés ${apWizStep + 1}/${apWizDelaysUs.size} ($lbl)...", BannerKind.INFO)
         sendCmd(cmd, pausePollMs = 5000L)
     }
 
@@ -836,7 +860,7 @@ class CameraController(
         apWizBusy = false
         if (apWizStep + 1 < apWizDelaysUs.size) {
             apWizStep++
-            setBanner("Lépés kihagyva — következik: ${apWizStep + 1}/${apWizDelaysUs.size} (${apWizStepTitle()})", BannerKind.INFO)
+            setBanner("Kihagyva — következik: ${apWizStep + 1}/${apWizDelaysUs.size} (${apWizStepTitle()})", BannerKind.INFO)
         } else {
             finishApWizard()
         }
@@ -854,7 +878,7 @@ class CameraController(
     fun cancelApWizard() {
         apWizActive = false
         apWizBusy = false
-        setBanner("Fehér papíros kalibrátor leállítva.", BannerKind.INFO)
+        setBanner("Automata kalibrátor leállítva.", BannerKind.INFO)
     }
 
     fun finishApWizard() {
@@ -862,44 +886,72 @@ class CameraController(
         apWizBusy = false
         if (apTestSamples.size >= 3) {
             computeApFromTestSamples()
-            apWizDone = true
         } else {
-            setBanner("Túl kevés mért pont (${apTestSamples.size}/3) a görbeszámításhoz.", BannerKind.WARN)
+            apWizError = "Túl kevés mért pont (${apTestSamples.size}/3) a görbeszámításhoz."
+            setBanner(apWizError!!, BannerKind.WARN)
         }
     }
 
     private fun refreshApWizSummary() {
         apWizSampleCount = apTestSamples.size
-        val parts = apTestSamples.entries.sortedBy { it.key }.map { (us, ev) ->
-            "${us / 1000}ms:${String.format(Locale.US, "-%.1f", ev)}"
-        }.toMutableList()
-        apWizMaxClosedEv?.let { mx ->
-            parts.add("OFF:${String.format(Locale.US, "-%.1f", mx)}")
+        val lines = mutableListOf<String>()
+        for ((key, smp) in apRawSamples.entries.sortedBy { it.key }) {
+            val tag = if (key < 0) "OFF" else "${key / 250}"
+            val devTxt = smp.devTenths?.let { String.format(Locale.US, "%+.1f FÉ", it / 10.0) } ?: "---"
+            val evTxt = smp.ev?.toString() ?: "-"
+            lines.add("$tag: EV=$evTxt (${smp.range} NET=${smp.net}) $devTxt")
         }
-        apWizSummary = parts.joinToString("  |  ")
+        apWizSummary = lines.joinToString("\n")
     }
 
     fun computeApFromTestSamples() {
         if (apTestSamples.size < 3) {
-            setBanner("Legalább 3 mért pont kell — indítsd el a Fehér papíros kalibrátort!", BannerKind.WARN)
-            onToast("Legalább 3 mért pont kell a görbeszámításhoz!")
+            apWizError = "Legalább 3 mért pont kell — indítsd el a Fehér papíros kalibrátort!"
+            setBanner(apWizError!!, BannerKind.WARN)
             return
         }
         val sorted = apTestSamples.entries.sortedBy { it.key }
+        // Build monotonic non-decreasing darkening envelope (ignoring positive light glitches!)
+        val mono = mutableListOf<Pair<Int, Double>>()
+        var runMax = 0.0
+        for ((us, dropEv) in sorted) {
+            if (dropEv > runMax) runMax = dropEv
+            mono.add(us to runMax)
+        }
+
+        val refEv = apWizRefEv
+        val closedDrop = apWizMaxClosedEv ?: runMax
+        val maxSpan = maxOf(runMax, closedDrop)
+
+        // STRICT SANITY CHECK: NEVER overwrite a working EEPROM curve with flat/dark garbage!
+        if ((refEv != null && refEv < 75) || maxSpan < 2.5) {
+            val refStr = refEv?.toString() ?: "?"
+            val clsStr = apWizClosedEv?.toString() ?: "?"
+            val msg = "Hibás mérés — a régi görbe MEGMARADT! " +
+                "Nyitva EV=$refStr, Zárva EV=$clsStr (max sötétedés csak ${String.format(Locale.US, "%.1f", maxSpan)} FÉ). " +
+                "Ellenőrizd: 1) az objektív gyűrűje f/16 vagy f/22-n áll-e? 2) nyitva van a hátlap és erős, állandó lámpa világít a fehér papírra?"
+            apWizError = msg
+            apWizDone = false
+            apFitInfo = msg
+            setBanner("Hibás mérés (csak ${String.format(Locale.US, "%.1f", maxSpan)} FÉ különbség) — régi görbe megmaradt!", BannerKind.ERR)
+            return
+        }
+
+        apWizError = null
         var prevSteps = 0
         for (stop in 0..7) {
             val targetEv = stop.toDouble()
-            val hiIdx = sorted.indexOfFirst { it.value >= targetEv }
+            val hiIdx = mono.indexOfFirst { it.second >= targetEv }
             val delayUs = when {
                 stop == 0 -> 1000.0
                 hiIdx < 0 -> 60000.0
-                hiIdx == 0 -> sorted.first().key.toDouble()
+                hiIdx == 0 -> mono.first().first.toDouble()
                 else -> {
-                    val p0 = sorted[hiIdx - 1]
-                    val p1 = sorted[hiIdx]
-                    val span = (p1.value - p0.value).coerceAtLeast(0.05)
-                    val frac = ((targetEv - p0.value) / span).coerceIn(0.0, 1.0)
-                    p0.key + frac * (p1.key - p0.key)
+                    val (u0, e0) = mono[hiIdx - 1]
+                    val (u1, e1) = mono[hiIdx]
+                    val span = (e1 - e0).coerceAtLeast(0.05)
+                    val frac = ((targetEv - e0) / span).coerceIn(0.0, 1.0)
+                    u0 + frac * (u1 - u0)
                 }
             }
             var steps = (delayUs / 250.0).roundToInt().coerceIn(0, 240)
@@ -907,9 +959,10 @@ class CameraController(
             apPoints[stop] = steps
             prevSteps = steps
         }
-        val maxEvStr = apWizMaxClosedEv?.let { String.format(Locale.US, " (max zárás: -%.1f FÉ)", it) } ?: ""
-        apFitInfo = "Görbe kiszámolva ${sorted.size} mért pontból$maxEvStr — ellenőrizd és mentsd EEPROM-ba!"
-        setBanner("Görbe kész (${sorted.size} pontból)$maxEvStr — nyomd meg a Mentés EEPROM-ba gombot!", BannerKind.OK)
+        apWizDone = true
+        val spanStr = String.format(Locale.US, "-%.1f FÉ", maxSpan)
+        apFitInfo = "Görbe kiszámolva ${sorted.size} pontból (átfogás: $spanStr) — nyomd meg a Mentés EEPROM-ba gombot!"
+        setBanner("Görbe kész ($spanStr átfogás) — nyomd meg a Mentés EEPROM-ba gombot!", BannerKind.OK)
     }
 
     fun startTestBlock(cmd: String) {
@@ -1122,50 +1175,72 @@ class CameraController(
         val parts = body.split(",")
         val dlyRaw = parts.firstOrNull() ?: "-"
         val dlyUs = if (dlyRaw == "OFF") null else dlyRaw.toIntOrNull()
-        val dlyHuman = if (dlyRaw == "OFF") "OFF (gyűrűig)"
-        else dlyUs?.let { us ->
-            if (us == 0) {
-                apRefReady = true
-                "0 µs (Nyitva Ref)"
-            } else String.format(Locale.US, "%.2f ms", us / 1000.0)
-        } ?: dlyRaw
+        val label = lastTestedApLabel ?: when {
+            dlyRaw == "OFF" -> "Zárva (OFF)"
+            dlyUs == 0 -> "Nyitva (0)"
+            dlyUs != null -> "Érték ${dlyUs / 250}"
+            else -> dlyRaw
+        }
+        lastTestedApLabel = null
 
+        var rangeTxt = "-"
         val kv = LinkedHashMap<String, String>()
         parts.drop(1).forEach { tok ->
             val eq = tok.indexOf('=')
             if (eq > 0) kv[tok.substring(0, eq)] = tok.substring(eq + 1)
+            else if (tok.startsWith("R") && tok.length == 2) rangeTxt = tok
         }
         val devRaw = kv["DEV"] ?: "---"
         val devTenths = devRaw.toIntOrNull()
+        val evInt = kv["EV"]?.toIntOrNull()
+        val rawStr = kv["RAW"] ?: "-"
+        val netStr = kv["NET"] ?: "-"
         val devHuman = devTenths?.let { d10 ->
             String.format(Locale.US, "%+.1f FÉ", d10 / 10.0)
-        } ?: "nincs Ref (előbb 0 ms kell!)"
-        val evVal = kv["EV"] ?: "-"
+        } ?: "nincs Ref (nyomd meg a Nyitva (0) gombot!)"
 
-        // Capture sample for automatic curve fitting
-        if (devTenths != null) {
-            if (dlyUs != null) {
-                apTestSamples[dlyUs] = abs(devTenths) / 10.0
-            } else if (dlyRaw == "OFF") {
-                apWizMaxClosedEv = abs(devTenths) / 10.0
-            }
-            refreshApWizSummary()
+        if (dlyUs == 0) {
+            apRefReady = true
+            apWizRefEv = evInt
+        } else if (dlyRaw == "OFF") {
+            apWizClosedEv = evInt
         }
 
-        apLastTestLine = "Idő: $dlyHuman  •  Eltérés: $devHuman  (EV=$evVal)"
+        // SIGNED darkening only: DEV <= 0 means darker (aperture closed). Positive jump is ignored!
+        val sampleKey = dlyUs ?: Int.MAX_VALUE
+        apRawSamples[sampleKey] = ApSample(dlyUs, evInt, devTenths, rangeTxt, rawStr, netStr)
+        if (devTenths != null) {
+            val dropEv = (-devTenths / 10.0).coerceAtLeast(0.0)
+            if (dlyUs != null) {
+                apTestSamples[dlyUs] = dropEv
+            } else if (dlyRaw == "OFF") {
+                apWizMaxClosedEv = dropEv
+            }
+        }
+        refreshApWizSummary()
+
+        val evStr = evInt?.toString() ?: "-"
+        apLastTestLine = "$label  •  Eltérés: $devHuman\nSzenzor: EV=$evStr · $rangeTxt · RAW=$rawStr · NET=$netStr"
 
         if (apWizActive) {
+            if (dlyUs == 0 && evInt != null && evInt < 75) {
+                setBanner(
+                    "FIGYELEM: túl kevés fény a fehér papíron (EV=$evInt, NET=$netStr)! Tégy erősebb lámpát, majd nyomd meg az Előző gombot!",
+                    BannerKind.WARN
+                )
+                return
+            }
             if (apWizStep + 1 < apWizDelaysUs.size) {
                 apWizStep++
                 setBanner(
-                    "OK ($dlyHuman → $devHuman). Húzd fel a zárat a(z) ${apWizStep + 1}/${apWizDelaysUs.size}. lépéshez (${apWizStepTitle()})!",
+                    "OK ($label → $devHuman, EV=$evStr). Húzd fel a zárat a(z) ${apWizStep + 1}/${apWizDelaysUs.size}. méréshez!",
                     BannerKind.OK
                 )
             } else {
                 finishApWizard()
             }
         } else {
-            setBanner("Rekeszteszt kész — $apLastTestLine", BannerKind.OK)
+            setBanner("Próba kész — $label → $devHuman (EV=$evStr, $rangeTxt NET=$netStr)", BannerKind.OK)
         }
     }
 
@@ -1287,7 +1362,7 @@ class CameraController(
         val apuStr = line.substringAfter("T:APU=").substringBefore(",")
         val dlyUs = apuStr.toIntOrNull() ?: return
         val devTenths = line.substringAfter("DEV=", "").trim().toIntOrNull() ?: return
-        apTestSamples[dlyUs] = abs(devTenths) / 10.0
+        apTestSamples[dlyUs] = (-devTenths / 10.0).coerceAtLeast(0.0)
         refreshApWizSummary()
         apFitInfo = "Rekesz OTF pontok gyűjtve: ${apTestSamples.size} db"
     }

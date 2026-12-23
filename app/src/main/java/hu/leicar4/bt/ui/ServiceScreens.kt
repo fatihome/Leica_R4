@@ -563,12 +563,17 @@ private fun EvStepperRow(label: String, onStep: (Int) -> Unit) {
 }
 
 // ============================================================================
-// 2. REKESZGORBE (AP0..AP7) — 1-KOPPINTASOS PROBAKALIBRACIO, 0 PARANCSSOR!
+// 2. REKESZ BEALLITAS — VALODI BLENDEK (pl. f/2.8 = 36), 0 ZAVARO GOMB!
 // ============================================================================
 @Composable
 private fun ServiceApCurveScreen(ctrl: CameraController) {
     val p = LocalLeicaPalette.current
     var confirmDef by remember { mutableStateOf(false) }
+    var editingApIdx by remember { mutableStateOf<Int?>(null) }
+    val apCount = ctrl.picApCount.coerceIn(7, 8)
+    val fAxisLabels = remember(ctrl.selectedLensIdx, apCount) {
+        (0 until apCount).map { ctrl.apStopAxisLabel(it) }
+    }
 
     Column(
         modifier = Modifier
@@ -577,11 +582,11 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. BEÉPÍTETT FEHÉR PAPÍROS AUTOMATA REKESZKALIBRÁTOR (0 .. 60 ms)
-        ServiceCard(title = "FEHÉR PAPÍROS AUTOMATA REKESZKALIBRÁTOR (0 .. 60 ms)") {
+        // 1. FEHÉR PAPÍROS AUTOMATA KALIBRÁTOR
+        ServiceCard(title = "FEHÉR PAPÍROS AUTOMATA KALIBRÁTOR") {
             if (!ctrl.apWizActive) {
                 Text(
-                    text = "Nyisd ki a hátlapot, tegyél egyenletes fehér papírt a filmsíkra (állandó fénynél), és tekerd az objektívet a legszűkebb rekeszre (f/16 vagy f/22).",
+                    text = "Hátlap nyitva, fehér papír a filmsíkon, erős állandó lámpa elölről, objektív a legszűkebb rekeszen (f/16 vagy f/22).",
                     color = p.textSecondary,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
@@ -595,10 +600,34 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                 ) {
                     Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Automata kalibrátor indítása (14 lépés)", fontWeight = FontWeight.Bold)
+                    Text("Automata bemérés indítása (14 lépés)", fontWeight = FontWeight.Bold)
                 }
 
-                if (ctrl.apWizDone) {
+                // Red error card if measurement had no light / no contrast (protects existing curve!)
+                ctrl.apWizError?.let { errMsg ->
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(9.dp),
+                        color = p.ledRed.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, p.ledRed)
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(errMsg, color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            if (ctrl.apWizSummary.isNotEmpty()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = ctrl.apWizSummary,
+                                    color = p.textSecondary,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (ctrl.apWizDone && ctrl.apWizError == null) {
                     Spacer(Modifier.height(8.dp))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -608,7 +637,7 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text(
-                                text = "Görbe kiszámolva ${ctrl.apWizSampleCount} pontból! Ellenőrizd lent a grafikonon és nyomd meg a Mentés EEPROM-ba gombot.",
+                                text = "Görbe kész (${ctrl.apWizSampleCount} pontból)! Ellenőrizd lent és nyomd meg a Mentés EEPROM-ba gombot.",
                                 color = p.emerald,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -636,7 +665,7 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Lépés $cur / $total  •  ${ctrl.apWizStepTitle()}",
+                        text = "Mérés $cur / $total  •  ${ctrl.apWizStepTitle()}",
                         color = p.brass,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
@@ -657,7 +686,7 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Húzd fel a zárat (felhúzókar), majd nyomd meg a Mérés gombot! A PIC megméri a filmsíkról visszavert fényt és automatikusan továbblép.",
+                    text = "Húzd fel a zárat, majd nyomd meg a Mérés gombot! Lent élőben látod a szenzor EV és NET értékét.",
                     color = p.textSecondary,
                     fontSize = 11.sp,
                     lineHeight = 15.sp
@@ -687,7 +716,7 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                 if (ctrl.apWizSampleCount >= 3) {
                     Spacer(Modifier.height(6.dp))
                     CompactSrvBtn(
-                        label = "Befejez és görbe számítása (${ctrl.apWizSampleCount} pontból)",
+                        label = "Görbe kiszámítása (${ctrl.apWizSampleCount} pontból)",
                         modifier = Modifier.fillMaxWidth(),
                         accent = p.sky
                     ) { ctrl.finishApWizard() }
@@ -712,16 +741,15 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
             }
         }
 
-        // 2. 1-koppintásos Rekeszmágnes (MAGNES_3) diagnosztika — nincs szükség Terminálra!
-        ServiceCard(title = "REKESZMÁGNES GYORSPRÓBA (FELHÚZOTT ZÁRRAL)") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // 2. GYORS SZENZOR- ÉS REKESZPRÓBA (Nyitva vs Zárva)
+        ServiceCard(title = "GYORS ELLENŐRZÉS (NYITVA / ZÁRVA)") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CompactSrvBtn(
-                    label = if (ctrl.apRefReady) "0 µs Ref ✓" else "0 µs Nyitva",
-                    modifier = Modifier.weight(1.1f),
+                    label = if (ctrl.apRefReady) "Nyitva (0) ✓" else "Nyitva (0)",
+                    modifier = Modifier.weight(1f),
                     accent = p.emerald
                 ) { ctrl.testApertureOpenZero() }
                 CompactSrvBtn("Zárva (OFF)", Modifier.weight(1f), accent = p.brass) { ctrl.testApertureClosedOff() }
-                CompactSrvBtn("MAN 0 FÉ", Modifier.weight(1f), accent = p.sky) { ctrl.testManualOpenShot() }
             }
             Spacer(Modifier.height(8.dp))
             Surface(
@@ -733,57 +761,66 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                 Text(
                     text = ctrl.apLastTestLine,
                     color = p.emerald,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
                     modifier = Modifier.padding(10.dp)
                 )
             }
         }
 
-        // 3. Grafikon + Kiolvasás / Automata számítás
-        RetroApertureCurveChart(points = ctrl.apPoints)
+        // 3. GRAFIKON (Valódi blendék + számértékek 0..240)
+        RetroApertureCurveChart(points = ctrl.apPoints.take(apCount), xLabels = fAxisLabels)
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactSrvBtn("Kiolvasás (AP?)", Modifier.weight(1f)) { ctrl.sendCmd("AP?", pausePollMs = 1400L) }
-            CompactSrvBtn("Számít OTF tesztből", Modifier.weight(1.2f), accent = p.sky) { ctrl.computeApFromTestSamples() }
-        }
-
-        // 4. Pontonkénti AP0..AP7 szerkesztő (250 us / lépés)
-        val apCount = ctrl.picApCount.coerceIn(7, 8)
-        ServiceCard(title = "REKESZFOKOZATOK (AP0..AP${apCount - 1} · 250 µs / lépés)") {
+        // 4. TISZTA REKESZ BEÁLLÍTÁS (pl. f/2.8  [ - ]  36  [ + ]  [ Próbál ])
+        ServiceCard(title = "REKESZ ÉRTÉKEK — ${ctrl.activeLens().name.uppercase(Locale.US)}") {
+            Text(
+                text = "Koppints a számra a közvetlen beíráshoz, vagy finomíts a − / + gombokkal. A Próbál gomb felhúzott zárral beméri a kiválasztott blendét.",
+                color = p.textSecondary,
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(8.dp))
             for (i in 0 until apCount) {
-                val steps = ctrl.apPoints[i]
-                val msStr = String.format(Locale.US, "%.1fms", steps * 0.25)
+                val valInt = ctrl.apPoints[i]
+                val fLabel = ctrl.apStopFLabel(i)
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (i == 0) "0 FÉ" else "-$i FÉ",
+                        text = fLabel,
                         color = p.textPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.width(38.dp)
-                    )
-                    CompactSrvBtn("-5", Modifier.width(34.dp)) { ctrl.updateApPoint(i, steps - 5) }
-                    CompactSrvBtn("-1", Modifier.width(34.dp)) { ctrl.updateApPoint(i, steps - 1) }
-                    Text(
-                        text = "$steps\n$msStr",
-                        color = p.brass,
-                        fontSize = 11.sp,
-                        lineHeight = 13.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.width(54.dp),
                         style = TextStyle(fontFeatureSettings = "tnum")
                     )
-                    CompactSrvBtn("+1", Modifier.width(34.dp)) { ctrl.updateApPoint(i, steps + 1) }
-                    CompactSrvBtn("+5", Modifier.width(34.dp)) { ctrl.updateApPoint(i, steps + 5) }
-                    CompactSrvBtn("Teszt", Modifier.width(52.dp), accent = p.sky) { ctrl.testApPoint(i) }
+                    CompactSrvBtn("−", Modifier.width(42.dp)) { ctrl.updateApPoint(i, valInt - 1) }
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .clickable { editingApIdx = i },
+                        shape = RoundedCornerShape(9.dp),
+                        color = p.bgDial,
+                        border = BorderStroke(1.dp, p.borderBrass)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = valInt.toString(),
+                                color = p.brass,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = TextStyle(fontFeatureSettings = "tnum")
+                            )
+                        }
+                    }
+                    CompactSrvBtn("+", Modifier.width(42.dp)) { ctrl.updateApPoint(i, valInt + 1) }
+                    CompactSrvBtn("Próbál", Modifier.width(74.dp), accent = p.sky) { ctrl.testApPoint(i) }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Button(
                 onClick = { ctrl.saveApCurve() },
                 enabled = !ctrl.apSaving,
@@ -794,17 +831,43 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                 Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (ctrl.apSaving) "Mentés folyamatban..." else "Mentés EEPROM-ba (AP0..AP${apCount - 1})",
+                    if (ctrl.apSaving) "Mentés folyamatban..." else "Mentés EEPROM-ba",
                     fontWeight = FontWeight.Bold
                 )
             }
             Spacer(Modifier.height(8.dp))
-            CompactSrvBtn("Bemért alap görbe visszaállítása (DEF)", Modifier.fillMaxWidth(), accent = p.brass) {
-                confirmDef = true
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CompactSrvBtn("Kiolvasás (AP?)", Modifier.weight(1f)) { ctrl.sendCmd("AP?", pausePollMs = 1400L) }
+                CompactSrvBtn("Gyári alap (DEF)", Modifier.weight(1f), accent = p.brass) { confirmDef = true }
             }
-            Spacer(Modifier.height(6.dp))
-            Text(ctrl.apFitInfo, color = p.textMuted, fontSize = 11.sp)
         }
+    }
+
+    // Direct number input dialog when tapping a value (e.g. f/2.8 -> type 36)
+    editingApIdx?.let { idx ->
+        var numTxt by remember(idx) { mutableStateOf(ctrl.apPoints[idx].toString()) }
+        val fLbl = ctrl.apStopFLabel(idx)
+        AlertDialog(
+            onDismissRequest = { editingApIdx = null },
+            containerColor = p.bgSurface,
+            title = { Text("$fLbl érték beállítása", color = p.textPrimary) },
+            text = {
+                OutlinedTextField(
+                    value = numTxt,
+                    onValueChange = { numTxt = it },
+                    label = { Text("Érték (0 .. 240)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    numTxt.trim().toIntOrNull()?.let { ctrl.updateApPoint(idx, it) }
+                    editingApIdx = null
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { editingApIdx = null }) { Text("Mégse") } }
+        )
     }
 
     if (confirmDef) {
@@ -812,7 +875,7 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
             onDismissRequest = { confirmDef = false },
             containerColor = p.bgSurface,
             title = { Text("Gyári alap visszaállítása?", color = p.textPrimary) },
-            text = { Text("Visszaállítja a bemért AP0..AP7 görbét és az alap fénymérő-kalibrációt (DEF).", color = p.textSecondary) },
+            text = { Text("Visszaállítja a bemért alap rekeszgörbét (4, 36, 70, 128, 161, 196, 231, 240) és a fénymérő-kalibrációt (DEF).", color = p.textSecondary) },
             confirmButton = {
                 TextButton(onClick = { confirmDef = false; ctrl.restoreFactoryDefaults() }) {
                     Text("Visszaállít", color = p.brass)
