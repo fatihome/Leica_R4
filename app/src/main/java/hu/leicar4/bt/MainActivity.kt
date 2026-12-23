@@ -29,8 +29,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
+
+private data class ShutterStop(val label: String, val zev: Int, val sec: Double)
+private data class ApertureStop(val label: String, val sdTenths: Int?, val fNum: Double?)
+private data class PendingManShot(val fLabel: String, val tLabel: String, val ev: String, val iso: String)
 
 class MainActivity : AppCompatActivity() {
 
@@ -51,8 +56,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bottomDivider: View
     private lateinit var bottomNavBar: LinearLayout
 
-    // Daily 1: Viewfinder
-    private lateinit var cardViewfinder: LinearLayout
+    // Daily 1: Viewfinder (Camera + Phone Manual)
+    private lateinit var btnModeCamera: MaterialButton
+    private lateinit var btnModePhoneManual: MaterialButton
+    private lateinit var boxCameraMeter: LinearLayout
+    private lateinit var boxPhoneManual: LinearLayout
+
+    // Camera viewfinder widgets
     private lateinit var tvModeBadge: TextView
     private lateinit var tvSafetyBadge: TextView
     private lateinit var tvEvBadge: TextView
@@ -64,6 +74,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvAuxLbl: TextView
     private lateinit var tvAuxVal: TextView
     private lateinit var tvActiveGear: TextView
+
+    // Phone Manual widgets
+    private lateinit var cardManMeter: LinearLayout
+    private lateinit var tvManSceneInfo: TextView
+    private lateinit var evBalanceView: EvBalanceView
+    private lateinit var tvManDiff: TextView
+    private lateinit var tvManReciprocity: TextView
+    private lateinit var tvManShutter: TextView
+    private lateinit var tvManAperture: TextView
+    private lateinit var tvManApHint: TextView
+
+    // Shared shutter release
     private lateinit var tvTimerStatus: TextView
     private lateinit var btnDelay0: MaterialButton
     private lateinit var btnDelay2: MaterialButton
@@ -71,7 +93,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnInterval: MaterialButton
     private lateinit var btnShot: MaterialButton
     private lateinit var cbAutoPoll: CheckBox
-    private lateinit var tvTelemetry: TextView
 
     // Daily 2: Roll
     private lateinit var tvRollHeader: TextView
@@ -89,7 +110,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvAsMetrics: TextView
     private lateinit var spAsGain: Spinner
 
-    // Service 1: Cal
+    // Service 1: Cal & Raw Sensor
+    private lateinit var tvSrvRawTelemetry: TextView
     private lateinit var tvCalVisualInfo: TextView
     private lateinit var etRefEv: EditText
     private lateinit var tvCalRaw: TextView
@@ -119,10 +141,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cbHex: CheckBox
     private lateinit var spEol: Spinner
 
-    // State
+    // Navigation state
     private var inServiceMode = false
     private var dailyTabIdx = 0
     private var serviceTabIdx = 0
+    private var phoneManualMode = false
     private var isResumed = false
 
     // Q polling state
@@ -137,20 +160,47 @@ class MainActivity : AppCompatActivity() {
     private var intervalSec = 0
     private var intervalRemaining = 0
 
+    // Phone Manual dials
+    private val shutterStops = listOf(
+        ShutterStop("15s", 50, 15.0),
+        ShutterStop("8s", 60, 8.0),
+        ShutterStop("4s", 70, 4.0),
+        ShutterStop("2s", 80, 2.0),
+        ShutterStop("1s", 90, 1.0),
+        ShutterStop("1/2s", 100, 0.5),
+        ShutterStop("1/4s", 110, 0.25),
+        ShutterStop("1/8s", 120, 0.125),
+        ShutterStop("1/15s", 130, 1.0 / 15.0),
+        ShutterStop("1/30s", 140, 1.0 / 30.0),
+        ShutterStop("1/60s", 150, 1.0 / 60.0),
+        ShutterStop("1/125s", 160, 1.0 / 125.0),
+        ShutterStop("1/250s", 170, 1.0 / 250.0),
+        ShutterStop("1/500s", 180, 1.0 / 500.0),
+        ShutterStop("1/1000", 190, 1.0 / 1000.0),
+        ShutterStop("1/2000", 200, 1.0 / 2000.0),
+        ShutterStop("1/4000", 210, 1.0 / 4000.0)
+    )
+    private var manShutterIdx = 11 // default 1/125s
+    private var apertureStops = mutableListOf<ApertureStop>()
+    private var manApertureIdx = 0 // default Gyűrű (OFF)
+    private var pendingManShot: PendingManShot? = null
+
     // Latest meter state
     private var lastMode = "-"
     private var lastEvStr = "--.-"
     private var lastEvVal: Double? = null
     private var lastIsoStr = "---"
+    private var lastIsoVal: Int? = null
     private var lastFStr = "--"
+    private var lastFVal: Double? = null
     private var lastTStr = "---"
     private var lastSetStr: String? = null
     private var lastZev: Int? = null
     private var lastCalC = 83
     private var lastCalS = 72
 
-    // AP auto-fit buffer (captures T:APU=xxxxx,...,DEV=-xxx from TEST APERTURE)
-    private val apTestSamples = LinkedHashMap<Int, Double>() // delayUs -> abs(devEv)
+    // AP auto-fit buffer
+    private val apTestSamples = LinkedHashMap<Int, Double>()
 
     // Lists & adapters
     private val devices = mutableListOf<BleDeviceItem>()
@@ -162,7 +212,6 @@ class MainActivity : AppCompatActivity() {
     private var frames = mutableListOf<FilmFrame>()
     private lateinit var frameAdapter: ArrayAdapter<String>
 
-    private val legacyTelemetry = LinkedHashMap<String, String>()
     private var otfPreLine = "-"
     private var otfTimLine = "-"
     private var otfFlmLine = "-"
@@ -208,11 +257,11 @@ class MainActivity : AppCompatActivity() {
                 countdownLeft--
                 uiHandler.postDelayed(this, 1000L)
             } else {
-                sendCmd("SHOT")
+                fireShutterNow()
                 if (intervalRemaining > 1) {
                     intervalRemaining--
                     countdownLeft = intervalSec
-                    tvTimerStatus.text = "Intervallum: hátra $intervalRemaining (${countdownLeft}s)"
+                    tvTimerStatus.text = "Intervallum: $intervalRemaining (${countdownLeft}s)"
                     uiHandler.postDelayed(this, 1000L)
                 } else {
                     stopTimerMode()
@@ -244,13 +293,14 @@ class MainActivity : AppCompatActivity() {
         initBle()
         setupNavigation()
         setupControls()
+        rebuildManualApertureStops()
         applyNightMode(store.nightMode)
+        updatePhoneManualModeUi()
         updateDelayButtons()
         updateApSummaryAndGraph()
         refreshRollUi()
         updateCalVisualInfo()
 
-        // Optional auto-reconnect on launch
         val savedMac = etDirectMac.text.toString().trim()
         if (store.autoReconnect && savedMac.isNotEmpty() && hasConnectPermission()) {
             uiHandler.postDelayed({
@@ -287,7 +337,11 @@ class MainActivity : AppCompatActivity() {
         bottomDivider = findViewById(R.id.bottomDivider)
         bottomNavBar = findViewById(R.id.bottomNavBar)
 
-        cardViewfinder = findViewById(R.id.cardViewfinder)
+        btnModeCamera = findViewById(R.id.btnModeCamera)
+        btnModePhoneManual = findViewById(R.id.btnModePhoneManual)
+        boxCameraMeter = findViewById(R.id.boxCameraMeter)
+        boxPhoneManual = findViewById(R.id.boxPhoneManual)
+
         tvModeBadge = findViewById(R.id.tvModeBadge)
         tvSafetyBadge = findViewById(R.id.tvSafetyBadge)
         tvEvBadge = findViewById(R.id.tvEvBadge)
@@ -299,6 +353,16 @@ class MainActivity : AppCompatActivity() {
         tvAuxLbl = findViewById(R.id.tvAuxLbl)
         tvAuxVal = findViewById(R.id.tvAuxVal)
         tvActiveGear = findViewById(R.id.tvActiveGear)
+
+        cardManMeter = findViewById(R.id.cardManMeter)
+        tvManSceneInfo = findViewById(R.id.tvManSceneInfo)
+        evBalanceView = findViewById(R.id.evBalanceView)
+        tvManDiff = findViewById(R.id.tvManDiff)
+        tvManReciprocity = findViewById(R.id.tvManReciprocity)
+        tvManShutter = findViewById(R.id.tvManShutter)
+        tvManAperture = findViewById(R.id.tvManAperture)
+        tvManApHint = findViewById(R.id.tvManApHint)
+
         tvTimerStatus = findViewById(R.id.tvTimerStatus)
         btnDelay0 = findViewById(R.id.btnDelay0)
         btnDelay2 = findViewById(R.id.btnDelay2)
@@ -306,7 +370,6 @@ class MainActivity : AppCompatActivity() {
         btnInterval = findViewById(R.id.btnInterval)
         btnShot = findViewById(R.id.btnShot)
         cbAutoPoll = findViewById(R.id.cbAutoPoll)
-        tvTelemetry = findViewById(R.id.tvTelemetry)
 
         tvRollHeader = findViewById(R.id.tvRollHeader)
         spFilmStock = findViewById(R.id.spFilmStock)
@@ -322,6 +385,7 @@ class MainActivity : AppCompatActivity() {
         tvAsMetrics = findViewById(R.id.tvAsMetrics)
         spAsGain = findViewById(R.id.spAsGain)
 
+        tvSrvRawTelemetry = findViewById(R.id.tvSrvRawTelemetry)
         tvCalVisualInfo = findViewById(R.id.tvCalVisualInfo)
         etRefEv = findViewById(R.id.etRefEv)
         tvCalRaw = findViewById(R.id.tvCalRaw)
@@ -375,13 +439,12 @@ class MainActivity : AppCompatActivity() {
         spTestBlock.adapter = ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item,
             listOf(
-                "Teljes teszt (51 lépés)", "ISO tárcsa (14)", "Rekesz tárcsa (9)",
+                "Teljes teszt (51)", "ISO tárcsa (14)", "Rekesz tárcsa (9)",
                 "Mód tárcsa (5)", "Idő tárcsa (14)", "Fényszenzor (6)",
                 "Digitális I/O (3)", "Záridő Timer1 (13)", "Rekeszmágnes OTF (14)"
             )
         )
 
-        // Film stocks
         spFilmStock.adapter = ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item,
             store.filmStocks.map { it.name }
@@ -391,11 +454,11 @@ class MainActivity : AppCompatActivity() {
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                 store.selectedFilmIndex = pos
                 refreshGearAndReciprocity()
+                refreshManualBalanceUi()
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
 
-        // Lenses
         lenses = store.loadLenses()
         lensAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, mutableListOf())
         spLens.adapter = lensAdapter
@@ -403,17 +466,18 @@ class MainActivity : AppCompatActivity() {
         spLens.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                 store.selectedLensIndex = pos
+                rebuildManualApertureStops()
                 refreshGearAndReciprocity()
+                refreshManualBalanceUi()
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
 
-        // Frames list
         frames = store.loadFrames()
         frameAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
         lvFrames.adapter = frameAdapter
         lvFrames.setOnItemClickListener { _, _, pos, _ ->
-            val realIdx = frames.lastIndex - pos // newest first!
+            val realIdx = frames.lastIndex - pos
             if (realIdx in frames.indices) showEditFrameNoteDialog(realIdx)
         }
         lvFrames.setOnItemLongClickListener { _, _, pos, _ ->
@@ -433,7 +497,6 @@ class MainActivity : AppCompatActivity() {
             true
         }
 
-        // BLE devices & GATT
         deviceAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
         findViewById<ListView>(R.id.lvDevices).apply {
             adapter = deviceAdapter
@@ -486,6 +549,26 @@ class MainActivity : AppCompatActivity() {
         spLens.setSelection(idx)
     }
 
+    private fun rebuildManualApertureStops() {
+        val f0 = store.activeLens().maxAperture.coerceIn(1.0, 8.0)
+        apertureStops.clear()
+        apertureStops.add(ApertureStop("Gyűrű", null, null))
+        for (stop in 0..6) {
+            val fVal = f0 * 2.0.pow(stop / 2.0)
+            val lbl = formatFNumber(fVal)
+            apertureStops.add(ApertureStop("f/$lbl", stop * 10, fVal))
+        }
+        if (manApertureIdx !in apertureStops.indices) manApertureIdx = 0
+        refreshManualDialsUi()
+    }
+
+    private fun formatFNumber(f: Double): String {
+        val standard = doubleArrayOf(1.0, 1.2, 1.4, 1.8, 2.0, 2.8, 3.5, 4.0, 4.5, 5.6, 8.0, 11.0, 16.0, 22.0, 32.0)
+        val best = standard.minByOrNull { abs(it - f) } ?: f
+        val v = if (abs(best - f) / f < 0.08) best else f
+        return if (v >= 10.0) v.roundToInt().toString() else String.format(Locale.US, "%.1f", v)
+    }
+
     private fun initBle() {
         ble = BleManager(
             context = this,
@@ -519,9 +602,7 @@ class MainActivity : AppCompatActivity() {
                     }.thenByDescending { it.rssi }
                 )
                 deviceAdapter.clear()
-                deviceAdapter.addAll(devices.map { d ->
-                    "${d.name}  (${d.rssi} dBm)\n${d.address}"
-                })
+                deviceAdapter.addAll(devices.map { d -> "${d.name}  (${d.rssi} dBm)\n${d.address}" })
             },
             onGattChars = { list, rx, tx ->
                 gattChars.clear()
@@ -536,10 +617,7 @@ class MainActivity : AppCompatActivity() {
                 })
                 cbWriteNoRsp.isChecked = ble.useWriteNoResponse
                 updateCounters()
-                // Initial query once GATT is ready
-                if (tx != null) {
-                    uiHandler.postDelayed({ sendCmdSilent("Q") }, 350L)
-                }
+                if (tx != null) uiHandler.postDelayed({ sendCmdSilent("Q") }, 350L)
             },
             onRxBytes = { bytes -> handleRx(bytes) },
             onSysLog = { msg -> appendTerm("SYS", msg) }
@@ -583,7 +661,7 @@ class MainActivity : AppCompatActivity() {
         val idleTint = ColorStateList.valueOf(Color.TRANSPARENT)
         val cardAltTint = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.bg_card_alt))
         val txtIdle = ContextCompat.getColor(this, R.color.text_secondary)
-        val txtDark = Color.parseColor("#0B0C0F")
+        val txtDark = Color.parseColor("#11100F")
 
         fun renderNav() {
             dailyPanels.forEachIndexed { i, v ->
@@ -618,18 +696,11 @@ class MainActivity : AppCompatActivity() {
         srvBtns.forEachIndexed { i, b ->
             b.setOnClickListener { serviceTabIdx = i; inServiceMode = true; renderNav() }
         }
-        btnServiceToggle.setOnClickListener {
-            inServiceMode = !inServiceMode
-            renderNav()
-        }
-        viewLeicaDot.setOnLongClickListener {
-            inServiceMode = !inServiceMode
-            renderNav()
-            true
-        }
+        btnServiceToggle.setOnClickListener { inServiceMode = !inServiceMode; renderNav() }
+        viewLeicaDot.setOnLongClickListener { inServiceMode = !inServiceMode; renderNav(); true }
         btnTopBt.setOnClickListener {
             inServiceMode = true
-            serviceTabIdx = 3 // Bluetooth tab
+            serviceTabIdx = 3
             renderNav()
             if (!ble.isConnected) {
                 devices.clear()
@@ -641,8 +712,118 @@ class MainActivity : AppCompatActivity() {
         renderNav()
     }
 
+    private fun updatePhoneManualModeUi() {
+        val redTint = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.leica_red))
+        val idleTint = ColorStateList.valueOf(Color.TRANSPARENT)
+        val txtIdle = ContextCompat.getColor(this, R.color.text_secondary)
+
+        btnModeCamera.backgroundTintList = if (!phoneManualMode) redTint else idleTint
+        btnModeCamera.setTextColor(if (!phoneManualMode) Color.WHITE else txtIdle)
+        btnModePhoneManual.backgroundTintList = if (phoneManualMode) redTint else idleTint
+        btnModePhoneManual.setTextColor(if (phoneManualMode) Color.WHITE else txtIdle)
+
+        boxCameraMeter.visibility = if (phoneManualMode) View.GONE else View.VISIBLE
+        boxPhoneManual.visibility = if (phoneManualMode) View.VISIBLE else View.GONE
+
+        refreshManualDialsUi()
+        refreshManualBalanceUi()
+        updateDelayButtons()
+    }
+
+    private fun refreshManualDialsUi() {
+        val st = shutterStops[manShutterIdx.coerceIn(0, shutterStops.lastIndex)]
+        tvManShutter.text = st.label
+
+        val ap = apertureStops.getOrNull(manApertureIdx) ?: ApertureStop("Gyűrű", null, null)
+        tvManAperture.text = ap.label
+        tvManApHint.text = if (ap.sdTenths == null) {
+            "Gyűrű mód: az objektív rekeszgyűrűje határol"
+        } else {
+            "MAGNES_3 (-${ap.sdTenths / 10.0} FÉ): az objektívet tekerd f/16–22-re!"
+        }
+    }
+
+    private fun refreshManualBalanceUi() {
+        val evStr = lastEvStr
+        val isoStr = lastIsoStr
+        tvManSceneInfo.text = "EV $evStr  •  ISO $isoStr"
+
+        val st = shutterStops[manShutterIdx.coerceIn(0, shutterStops.lastIndex)]
+        val ap = apertureStops.getOrNull(manApertureIdx)
+        val activeF = ap?.fNum ?: lastFVal
+        val ev100 = lastEvVal
+        val iso = lastIsoVal
+
+        // Reciprocity hint for manual shutter >= 1s
+        val recHint = store.reciprocityHint(st.label)
+        if (recHint != null) {
+            tvManReciprocity.text = recHint
+            tvManReciprocity.visibility = View.VISIBLE
+        } else {
+            tvManReciprocity.visibility = View.GONE
+        }
+
+        if (ev100 == null || iso == null || activeF == null || activeF <= 0.0) {
+            evBalanceView.setDiffEv(null)
+            tvManDiff.text = "Fénymérésre vár..."
+            tvManDiff.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            return
+        }
+
+        // t_ideal = N^2 / (2^EV100 * (ISO/100))
+        val tIdeal = (activeF * activeF) / (2.0.pow(ev100) * (iso / 100.0))
+        val diffEv = ln(st.sec / tIdeal) / ln(2.0) // + = overexposed, - = underexposed
+        evBalanceView.setDiffEv(diffEv)
+
+        val fTag = if (ap?.fNum != null) ap.label else "f/$lastFStr (gyűrű)"
+        when {
+            abs(diffEv) <= 0.25 -> {
+                tvManDiff.text = String.format(Locale.US, "%+.1f FÉ  •  HELYES (%s)", diffEv, fTag)
+                tvManDiff.setTextColor(ContextCompat.getColor(this, R.color.emerald))
+            }
+            diffEv > 0.25 -> {
+                tvManDiff.text = String.format(Locale.US, "%+.1f FÉ  •  TÚLEXPÓ (%s)", diffEv, fTag)
+                tvManDiff.setTextColor(ContextCompat.getColor(this, if (diffEv > 0.8) R.color.led_red else R.color.amber))
+            }
+            else -> {
+                tvManDiff.text = String.format(Locale.US, "%+.1f FÉ  •  ALULEXPÓ (%s)", diffEv, fTag)
+                tvManDiff.setTextColor(ContextCompat.getColor(this, if (diffEv < -0.8) R.color.led_red else R.color.amber))
+            }
+        }
+    }
+
+    private fun matchManualShutterToLight() {
+        val ev100 = lastEvVal
+        val iso = lastIsoVal
+        val ap = apertureStops.getOrNull(manApertureIdx)
+        val activeF = ap?.fNum ?: lastFVal
+        if (ev100 == null || iso == null || activeF == null || activeF <= 0.0) {
+            Toast.makeText(this, "Nincs élő fénymérés (Q)!", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val tIdeal = (activeF * activeF) / (2.0.pow(ev100) * (iso / 100.0))
+        val bestIdx = shutterStops.indices.minByOrNull { idx ->
+            abs(ln(shutterStops[idx].sec / tIdeal))
+        } ?: manShutterIdx
+        manShutterIdx = bestIdx
+        refreshManualDialsUi()
+        refreshManualBalanceUi()
+    }
+
+    private fun fireShutterNow() {
+        if (!phoneManualMode) {
+            sendCmd("SHOT")
+            return
+        }
+        val st = shutterStops[manShutterIdx.coerceIn(0, shutterStops.lastIndex)]
+        val ap = apertureStops.getOrNull(manApertureIdx) ?: ApertureStop("Gyűrű", null, null)
+        val sdArg = ap.sdTenths?.toString() ?: "OFF"
+        val fLog = ap.fNum?.let { formatFNumber(it) } ?: lastFStr
+        pendingManShot = PendingManShot(fLog, st.label, lastEvStr, lastIsoStr)
+        sendCmd("MAN=${st.zev},$sdArg")
+    }
+
     private fun setupControls() {
-        // Night mode + Keep screen on
         btnNightToggle.setOnClickListener {
             val next = !store.nightMode
             store.nightMode = next
@@ -654,16 +835,47 @@ class MainActivity : AppCompatActivity() {
             ).show()
         }
 
-        // Daily 1: Viewfinder & Smart Shutter Release
+        // Camera vs Phone Manual segmented switch
+        btnModeCamera.setOnClickListener { phoneManualMode = false; updatePhoneManualModeUi() }
+        btnModePhoneManual.setOnClickListener { phoneManualMode = true; updatePhoneManualModeUi() }
+
+        // Phone Manual dials
+        findViewById<Button>(R.id.btnManTPrev).setOnClickListener {
+            if (manShutterIdx > 0) {
+                manShutterIdx--
+                refreshManualDialsUi()
+                refreshManualBalanceUi()
+            }
+        }
+        findViewById<Button>(R.id.btnManTNext).setOnClickListener {
+            if (manShutterIdx < shutterStops.lastIndex) {
+                manShutterIdx++
+                refreshManualDialsUi()
+                refreshManualBalanceUi()
+            }
+        }
+        findViewById<Button>(R.id.btnManFPrev).setOnClickListener {
+            if (manApertureIdx > 0) {
+                manApertureIdx--
+                refreshManualDialsUi()
+                refreshManualBalanceUi()
+            }
+        }
+        findViewById<Button>(R.id.btnManFNext).setOnClickListener {
+            if (manApertureIdx < apertureStops.lastIndex) {
+                manApertureIdx++
+                refreshManualDialsUi()
+                refreshManualBalanceUi()
+            }
+        }
+        findViewById<Button>(R.id.btnManMatchLight).setOnClickListener { matchManualShutterToLight() }
+
+        // Shared shutter release
         btnDelay0.setOnClickListener { stopTimerMode(); selfTimerSec = 0; updateDelayButtons() }
         btnDelay2.setOnClickListener { stopTimerMode(); selfTimerSec = 2; updateDelayButtons() }
         btnDelay10.setOnClickListener { stopTimerMode(); selfTimerSec = 10; updateDelayButtons() }
         btnInterval.setOnClickListener {
-            if (timerRunning) {
-                stopTimerMode()
-            } else {
-                showIntervalDialog()
-            }
+            if (timerRunning) stopTimerMode() else showIntervalDialog()
         }
         btnShot.setOnClickListener {
             if (timerRunning) {
@@ -671,7 +883,7 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             if (selfTimerSec == 0) {
-                sendCmd("SHOT")
+                fireShutterNow()
             } else {
                 intervalSec = 0
                 intervalRemaining = 1
@@ -687,24 +899,32 @@ class MainActivity : AppCompatActivity() {
             sendCmd("Q")
         }
 
-        // Daily 2: Roll & Lenses
+        // Daily 2: Roll
         cbAutoLog.setOnCheckedChangeListener { _, chk -> store.autoLogShots = chk }
         findViewById<Button>(R.id.btnAddLens).setOnClickListener { showAddLensDialog() }
         findViewById<Button>(R.id.btnNewRoll).setOnClickListener { showNewRollDialog() }
         findViewById<Button>(R.id.btnLogManualFrame).setOnClickListener {
-            val actualT = if (lastMode == "M" && !lastSetStr.isNullOrEmpty()) lastSetStr!! else lastTStr
-            addFrameToRoll(lastMode, lastFStr, actualT, lastEvStr, lastIsoStr, "Kézi")
+            if (phoneManualMode) {
+                val st = shutterStops[manShutterIdx]
+                val ap = apertureStops.getOrNull(manApertureIdx)
+                val fLog = ap?.fNum?.let { formatFNumber(it) } ?: lastFStr
+                addFrameToRoll("MAN", fLog, st.label, lastEvStr, lastIsoStr, "Kézi")
+            } else {
+                val actualT = if (lastMode == "M" && !lastSetStr.isNullOrEmpty()) lastSetStr!! else lastTStr
+                addFrameToRoll(lastMode, lastFStr, actualT, lastEvStr, lastIsoStr, "Kézi")
+            }
         }
         findViewById<Button>(R.id.btnExportCsv).setOnClickListener { exportRollCsv() }
 
-        // Daily 3: AS7341 Color
+        // Daily 3: AS7341
         findViewById<Button>(R.id.btnAsMeasure).setOnClickListener {
             val g = spAsGain.selectedItemPosition
             tvAsStatus.text = "Mérés (G=$g)..."
             sendCmd("AS $g")
         }
 
-        // Service 1: Visual Cal
+        // Service 1: Cal & Raw Sensor
+        findViewById<Button>(R.id.btnSrvQuery).setOnClickListener { sendCmd("Q") }
         fun stepCalC(delta: Int) {
             lastCalC = (lastCalC + delta).coerceIn(0, 255)
             findViewById<EditText>(R.id.etCapCal).setText(lastCalC.toString())
@@ -730,7 +950,7 @@ class MainActivity : AppCompatActivity() {
             val ref = etRefEv.text.toString().trim().replace(",", ".").toDoubleOrNull()
             val cur = lastEvVal
             if (ref == null || cur == null) {
-                Toast.makeText(this, "Adj meg referencia EV100 értéket és mérj előbb Q-val!", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Adj meg referencia EV100-at és mérj előbb Q-val!", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
             val diffTenths = ((ref - cur) * 10.0).roundToInt()
@@ -799,7 +1019,7 @@ class MainActivity : AppCompatActivity() {
             cmds.forEachIndexed { i, cmd -> uiHandler.postDelayed({ sendCmd(cmd) }, i * 120L) }
         }
 
-        // Service 3: OTF / DIAG / SHU / SHM / APU / TEST
+        // Service 3: OTF / DIAG / SHU-SHM-APU / TEST
         findViewById<Button>(R.id.btnOtf0).setOnClickListener { sendCmd("OTF 0") }
         findViewById<Button>(R.id.btnOtf).setOnClickListener { sendCmd("OTF") }
         findViewById<Button>(R.id.btnDiag).setOnClickListener { sendCmd("DIAG") }
@@ -871,17 +1091,20 @@ class MainActivity : AppCompatActivity() {
         if (night) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             rootContainer.setBackgroundColor(Color.parseColor("#0A0203"))
-            cardViewfinder.setBackgroundResource(R.drawable.bg_night_overlay)
+            boxCameraMeter.setBackgroundResource(R.drawable.bg_night_overlay)
+            cardManMeter.setBackgroundResource(R.drawable.bg_night_overlay)
             btnNightToggle.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.leica_red))
             btnNightToggle.setTextColor(Color.WHITE)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             rootContainer.setBackgroundColor(ContextCompat.getColor(this, R.color.bg_root))
-            cardViewfinder.setBackgroundResource(R.drawable.bg_viewfinder)
+            boxCameraMeter.setBackgroundResource(R.drawable.bg_viewfinder)
+            cardManMeter.setBackgroundResource(R.drawable.bg_viewfinder)
             btnNightToggle.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.bg_card_alt))
             btnNightToggle.setTextColor(ContextCompat.getColor(this, R.color.led_red))
         }
         shutterScaleView.setNightMode(night)
+        evBalanceView.setNightMode(night)
     }
 
     private fun updateDelayButtons() {
@@ -894,8 +1117,9 @@ class MainActivity : AppCompatActivity() {
             b.setTextColor(if (on) Color.WHITE else txtIdle)
         }
         if (!timerRunning) {
+            val tag = if (phoneManualMode) "MAN" else "EXPONÁL"
             tvTimerStatus.text = if (selfTimerSec == 0) "Azonnali" else "Önkioldó: ${selfTimerSec}s"
-            btnShot.text = if (selfTimerSec == 0) "● EXPONÁL" else "● EXPONÁL (${selfTimerSec}s)"
+            btnShot.text = if (selfTimerSec == 0) "● $tag" else "● $tag (${selfTimerSec}s)"
         }
     }
 
@@ -911,7 +1135,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 24, 48, 8)
         }
-        val etSec = EditText(this).apply { hint = "Időköz (másodperc, pl. 5)"; setText("5"); inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        val etSec = EditText(this).apply { hint = "Időköz (mp, pl. 5)"; setText("5"); inputType = android.text.InputType.TYPE_CLASS_NUMBER }
         val etCnt = EditText(this).apply { hint = "Kockaszám (pl. 10)"; setText("10"); inputType = android.text.InputType.TYPE_CLASS_NUMBER }
         box.addView(etSec); box.addView(etCnt)
 
@@ -953,6 +1177,7 @@ class MainActivity : AppCompatActivity() {
                 store.saveLenses(lenses)
                 store.selectedLensIndex = lenses.lastIndex
                 refreshLensSpinner()
+                rebuildManualApertureStops()
                 refreshGearAndReciprocity()
             }
             .setNegativeButton("Mégse", null)
@@ -970,7 +1195,7 @@ class MainActivity : AppCompatActivity() {
 
         AlertDialog.Builder(this)
             .setTitle("Új filmtekercs indítása")
-            .setMessage("Az aktuális tekercs kockái törlődnek a listából (előtte exportálhatod CSV-be).")
+            .setMessage("Az aktuális tekercs kockái törlődnek (előtte exportálhatod CSV-be).")
             .setView(box)
             .setPositiveButton("Új tekercs") { _, _ ->
                 store.rollName = etName.text.toString().trim().ifEmpty { "Tekercs" }
@@ -1108,7 +1333,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun sendCmd(cmd: String) {
-        // Pause background Q polling briefly so command responses never interleave
         pausePollUntilMs = System.currentTimeMillis() + 900L
         val payload = buildPayload(cmd)
         if (ble.send(payload)) {
@@ -1128,7 +1352,6 @@ class MainActivity : AppCompatActivity() {
                 if (rxLineBuf.isNotEmpty()) {
                     val line = rxLineBuf.toString().trim()
                     rxLineBuf.setLength(0)
-                    // Avoid flooding terminal with silent background Q replies unless Terminal is open
                     val isQuietQ = line.startsWith("Q:") && !(inServiceMode && serviceTabIdx == 4)
                     if (!cbHex.isChecked && !isQuietQ) appendTerm("RX", line)
                     parseLine(line)
@@ -1149,6 +1372,25 @@ class MainActivity : AppCompatActivity() {
             tvPingResult.text = "PING OK: $rtt ms"
             return
         }
+        if (line == "OK:MAN") {
+            val shot = pendingManShot
+            pendingManShot = null
+            tvManShutter.setTextColor(Color.WHITE)
+            uiHandler.postDelayed({
+                tvManShutter.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+            }, 220L)
+            if (shot != null && store.autoLogShots) {
+                addFrameToRoll("MAN", shot.fLabel, shot.tLabel, shot.ev, shot.iso, "Mobil")
+            } else {
+                Toast.makeText(this, "Manuális expozíció kész!", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        if (line == "ERR:SYNC" || line == "EVT:SYNC_ERR") {
+            pendingManShot = null
+            Toast.makeText(this, "A zár nincs felhúzva! (SYNC)", Toast.LENGTH_LONG).show()
+            return
+        }
         if (line.startsWith("Q:")) {
             awaitingQ = false
             parseQueryOrDisp(line.removePrefix("Q:"), isShotEvent = false)
@@ -1156,10 +1398,6 @@ class MainActivity : AppCompatActivity() {
         }
         if (line.startsWith("EVT:SHOT ")) {
             parseQueryOrDisp(line.removePrefix("EVT:SHOT "), isShotEvent = true)
-            return
-        }
-        if (line == "EVT:SYNC_ERR") {
-            Toast.makeText(this, "Exponálási hiba: a zár nincs felhúzva! (SYNC_ERR)", Toast.LENGTH_LONG).show()
             return
         }
         if (line.startsWith("DISP:")) {
@@ -1170,18 +1408,9 @@ class MainActivity : AppCompatActivity() {
             parseCsvFallback(line.removePrefix("CSV:"))
             return
         }
-        if (line.startsWith("CAL:")) {
-            parseCalLine(line)
-            return
-        }
-        if (line.startsWith("AP:")) {
-            parseApLine(line.removePrefix("AP:"))
-            return
-        }
-        if (line.startsWith("AS:")) {
-            parseAsLine(line.removePrefix("AS:"))
-            return
-        }
+        if (line.startsWith("CAL:")) { parseCalLine(line); return }
+        if (line.startsWith("AP:")) { parseApLine(line.removePrefix("AP:")); return }
+        if (line.startsWith("AS:")) { parseAsLine(line.removePrefix("AS:")); return }
         if (line.startsWith("OTF_PRE:")) { otfPreLine = line.removePrefix("OTF_PRE:"); refreshOtfDiagUi(); return }
         if (line.startsWith("OTF_TIM:")) { otfTimLine = line.removePrefix("OTF_TIM:"); refreshOtfDiagUi(); return }
         if (line.startsWith("OTF_FLM:")) { otfFlmLine = line.removePrefix("OTF_FLM:"); refreshOtfDiagUi(); return }
@@ -1191,14 +1420,7 @@ class MainActivity : AppCompatActivity() {
             captureApertureTestSample(line)
             return
         }
-        if (line.startsWith("OK:ZERO")) {
-            tvCalRaw.text = line
-            return
-        }
-        val sep = line.indexOf(':')
-        if (sep > 0) {
-            legacyTelemetry[line.substring(0, sep).trim()] = line.substring(sep + 1).trim()
-        }
+        if (line.startsWith("OK:ZERO")) { tvCalRaw.text = line; return }
     }
 
     private fun parseQueryOrDisp(body: String, isShotEvent: Boolean) {
@@ -1227,7 +1449,9 @@ class MainActivity : AppCompatActivity() {
         lastEvStr = ev
         lastEvVal = ev.toDoubleOrNull()
         lastIsoStr = iso
+        lastIsoVal = iso.toIntOrNull()
         lastFStr = fRaw
+        lastFVal = fRaw.substringBefore("(").toDoubleOrNull()
         lastTStr = tClean
         lastSetStr = setT
         lastZev = zev ?: shutterStrToApproxZev(tClean)
@@ -1251,6 +1475,7 @@ class MainActivity : AppCompatActivity() {
         val setZev = setT?.let { shutterStrToApproxZev(it) }
         shutterScaleView.setState(lastZev, setZev)
         refreshGearAndReciprocity()
+        refreshManualBalanceUi()
 
         if (rBand != null || raw != null) {
             val rTxt = when (rBand) {
@@ -1258,11 +1483,10 @@ class MainActivity : AppCompatActivity() {
                 3 -> "R3 (64ms)"; 4 -> "R4 (256ms)"; 5 -> "R5 (1024ms)"
                 else -> "-"
             }
-            tvTelemetry.text = "Sáv: $rTxt  |  RAW=${raw ?: "-"}  NET=${net ?: "-"}\nZEV=${zev ?: "-"}  |  SD=${sd ?: "-"}  |  M3=${m3 ?: "-"}"
+            tvSrvRawTelemetry.text = "Sáv: $rTxt  |  RAW=${raw ?: "-"}  NET=${net ?: "-"}\nZEV=${zev ?: "-"}  |  SD=${sd ?: "-"}  |  M3=${m3 ?: "-"}"
         }
 
         if (isShotEvent) {
-            // Brief visual flash on viewfinder
             tvShutterBig.setTextColor(Color.WHITE)
             uiHandler.postDelayed({
                 tvShutterBig.setTextColor(ContextCompat.getColor(this, R.color.led_red))
@@ -1282,7 +1506,7 @@ class MainActivity : AppCompatActivity() {
             else if (tok.startsWith("R") && tok.length == 2) c["R"] = tok.substring(1)
         }
         val rTxt = c["R"]?.toIntOrNull()?.let { "R$it" } ?: "-"
-        tvTelemetry.text = "CSV $rTxt  |  RAW=${c["RAW"] ?: "-"}  NET=${c["NET"] ?: "-"}\nZEV=${c["ZEV"] ?: "-"}  |  D0=${c["D0"] ?: "-"}  D4=${c["D4"] ?: "-"}  C=${c["C"] ?: "-"}"
+        tvSrvRawTelemetry.text = "CSV $rTxt  |  RAW=${c["RAW"] ?: "-"}  NET=${c["NET"] ?: "-"}\nZEV=${c["ZEV"] ?: "-"}  |  D0=${c["D0"] ?: "-"}  D4=${c["D4"] ?: "-"}  C=${c["C"] ?: "-"}"
     }
 
     private fun parseCalLine(line: String) {
@@ -1309,7 +1533,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateCalVisualInfo() {
         val spotEv = (lastCalS - 50) / 10.0
-        tvCalVisualInfo.text = String.format(Locale.US, "Alap C=%d  |  Szelektív S=%d (%+.1f FÉ)", lastCalC, lastCalS, spotEv)
+        tvCalVisualInfo.text = String.format(Locale.US, "Alap C=%d  |  Spot S=%d (%+.1f FÉ)", lastCalC, lastCalS, spotEv)
     }
 
     private fun parseApLine(body: String) {
@@ -1336,26 +1560,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun captureApertureTestSample(line: String) {
-        // Matches: T:APU=08000,SYNC=...,DEV=-012
         if (!line.startsWith("T:APU=")) return
         val apuStr = line.substringAfter("T:APU=").substringBefore(",")
         val dlyUs = apuStr.toIntOrNull() ?: return
         val devStr = line.substringAfter("DEV=", "").trim()
         val devTenths = devStr.toIntOrNull() ?: return
         apTestSamples[dlyUs] = abs(devTenths) / 10.0
-        tvApFitInfo.text = "TEST APERTURE pontok gyűjtve: ${apTestSamples.size} db (készen áll a számításra)"
+        tvApFitInfo.text = "TEST APERTURE pontok gyűjtve: ${apTestSamples.size} db"
     }
 
     private fun computeApFromTestSamples() {
         if (apTestSamples.size < 3) {
-            Toast.makeText(this, "Futtasd előbb a TEST APERTURE tesztet (min. 3 mérési pont kell)!", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Futtasd előbb a TEST APERTURE tesztet (min. 3 pont)!", Toast.LENGTH_LONG).show()
             return
         }
         val sorted = apTestSamples.entries.sortedBy { it.key }
-        val result = IntArray(7)
         for (stop in 0..6) {
             val targetEv = stop.toDouble()
-            // Find bracketing points in measured stop-down curve
             val hiIdx = sorted.indexOfFirst { it.value >= targetEv }
             val delayUs = when {
                 stop == 0 -> 1000.0
@@ -1368,11 +1589,11 @@ class MainActivity : AppCompatActivity() {
                     p0.key + frac * (p1.key - p0.key)
                 }
             }
-            result[stop] = (delayUs / 250.0).roundToInt().coerceIn(0, 240)
-            etApFields[stop].setText(result[stop].toString())
+            val steps = (delayUs / 250.0).roundToInt().coerceIn(0, 240)
+            etApFields[stop].setText(steps.toString())
         }
         updateApSummaryAndGraph()
-        tvApFitInfo.text = "Görbe kiszámolva ${sorted.size} mért pontból — ellenőrizd és nyomd meg az AP0..AP6 + SAVE gombot!"
+        tvApFitInfo.text = "Görbe kiszámolva ${sorted.size} pontból — mentsd az AP0..AP6 + SAVE gombbal!"
     }
 
     private fun parseAsLine(body: String) {
@@ -1380,7 +1601,7 @@ class MainActivity : AppCompatActivity() {
             tvAsStatus.text = "NO_BUS"
             tvAsKelvin.text = "---- K"
             tvAsNir.text = "--.-%"
-            tvFilterHint.text = "I2C vonal alacsony (ellenőrizd a pull-upot)"
+            tvFilterHint.text = "I2C vonal alacsony (pull-up hiba)"
             tvAsMetrics.text = "AS:NO_BUS"
             spectrumView.clearData()
             return
@@ -1407,14 +1628,12 @@ class MainActivity : AppCompatActivity() {
         val g = map["G"] ?: 0
         val clr = arr[8]
         val nir = arr[9]
-        val maxCh = arr.maxOrNull() ?: 0
-        val sat = if (maxCh >= 29500) " [TELÍTÉS!]" else ""
+        val sat = if ((arr.maxOrNull() ?: 0) >= 29500) " [TELÍTÉS!]" else ""
         tvAsStatus.text = "ID=$id G=$g$sat"
 
         val nirPct = if (clr > 0) (nir * 100.0 / clr) else 0.0
         tvAsNir.text = String.format(Locale.US, "%.1f%%", nirPct)
 
-        // Approximate CCT (Kelvin) via 8-band XYZ projection + McCamy formula
         val xVal = 0.05 * arr[0] + 0.30 * arr[1] + 0.15 * arr[2] + 0.10 * arr[3] + 0.45 * arr[4] + 0.95 * arr[5] + 0.85 * arr[6] + 0.35 * arr[7]
         val yVal = 0.01 * arr[0] + 0.05 * arr[1] + 0.18 * arr[2] + 0.65 * arr[3] + 0.98 * arr[4] + 0.72 * arr[5] + 0.32 * arr[6] + 0.08 * arr[7]
         val zVal = 0.45 * arr[0] + 1.55 * arr[1] + 0.95 * arr[2] + 0.15 * arr[3] + 0.02 * arr[4]
@@ -1429,11 +1648,11 @@ class MainActivity : AppCompatActivity() {
                 cct < 3500 -> "Meleg / izzófény → Daylight filmhez: 80A kék szűrő"
                 cct < 4400 -> "Meleg belső fény → Daylight filmhez: 80B / 82C"
                 cct < 6200 -> "Semleges nappali fény → Szűrő nem szükséges"
-                else -> "Hűvös árnyék / borult → Színes filmhez: 81A / 81B melegítő"
+                else -> "Hűvös árnyék / borult → Színes filmhez: 81A / 81B"
             }
         } else {
             tvAsKelvin.text = "---- K"
-            tvFilterHint.text = "Túl kevés fény — növeld a Gain-t (pl. G=10)"
+            tvFilterHint.text = "Kevés fény — növeld a Gain-t (pl. G=10)"
         }
 
         tvAsMetrics.text = "F1=${arr[0]}  F2=${arr[1]}  F3=${arr[2]}  F4=${arr[3]}  F5=${arr[4]}\n" +
@@ -1453,8 +1672,7 @@ class MainActivity : AppCompatActivity() {
             c.toDoubleOrNull() ?: return null
         }
         if (sec <= 0.0) return null
-        // 1s -> ZEV 90, 1/60s -> ZEV 150, 1/1000s -> ZEV 190
-        val z = 90.0 - 10.0 * (kotlin.math.ln(sec) / kotlin.math.ln(2.0))
+        val z = 90.0 - 10.0 * (ln(sec) / ln(2.0))
         return z.roundToInt().coerceIn(40, 220)
     }
 
@@ -1466,11 +1684,11 @@ class MainActivity : AppCompatActivity() {
         val ts = timeFmt.format(Date())
         val line = "[$ts] $tag: $msg\n"
         val color = when (tag) {
-            "TX" -> Color.parseColor("#38BDF8")
-            "SYS" -> Color.parseColor("#F59E0B")
-            else -> if (msg.startsWith("ERR") || msg.startsWith("EVT:SYNC_ERR")) Color.parseColor("#FF3B30")
-            else if (msg.startsWith("OK:") || msg == "PONG" || msg.startsWith("EVT:SHOT")) Color.parseColor("#10B981")
-            else Color.parseColor("#D1D5DB")
+            "TX" -> Color.parseColor("#60A5FA")
+            "SYS" -> Color.parseColor("#E0A82E")
+            else -> if (msg.startsWith("ERR") || msg.startsWith("EVT:SYNC_ERR")) Color.parseColor("#FF3B2F")
+            else if (msg.startsWith("OK:") || msg == "PONG" || msg.startsWith("EVT:SHOT")) Color.parseColor("#22A06B")
+            else Color.parseColor("#F0ECE1")
         }
         val sb = SpannableStringBuilder(line)
         sb.setSpan(ForegroundColorSpan(color), 0, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

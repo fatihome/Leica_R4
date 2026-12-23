@@ -11,8 +11,8 @@ android {
         applicationId = "hu.leicar4.bt"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "4.0"
+        versionCode = 9
+        versionName = "4.1"
     }
 
     buildTypes {

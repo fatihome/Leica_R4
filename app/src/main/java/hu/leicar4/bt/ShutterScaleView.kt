@@ -30,7 +30,7 @@ class ShutterScaleView @JvmOverloads constructor(
 
     private val d = resources.displayMetrics.density
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#232836")
+        color = Color.parseColor("#332E28")
         strokeWidth = 2f * d
     }
     private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -44,10 +44,10 @@ class ShutterScaleView @JvmOverloads constructor(
         color = Color.parseColor("#4DFF3B30")
     }
     private val setPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F59E0B")
+        color = Color.parseColor("#E0A82E")
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#6B7280")
+        color = Color.parseColor("#736B60")
         textAlign = Paint.Align.CENTER
         textSize = 8.5f * d
     }
@@ -58,7 +58,7 @@ class ShutterScaleView @JvmOverloads constructor(
         isFakeBoldText = true
     }
     private val devPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#F59E0B")
+        color = Color.parseColor("#E0A82E")
         textAlign = Paint.Align.CENTER
         textSize = 10f * d
         isFakeBoldText = true
@@ -66,7 +66,7 @@ class ShutterScaleView @JvmOverloads constructor(
     private val triPath = Path()
     private val bgRect = RectF()
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#0D0F14")
+        color = Color.parseColor("#12110F")
     }
 
     fun setState(metered: Int?, manualSet: Int?) {
@@ -99,7 +99,7 @@ class ShutterScaleView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        bgPaint.color = if (nightMode) Color.parseColor("#140405") else Color.parseColor("#0D0F14")
+        bgPaint.color = if (nightMode) Color.parseColor("#140405") else Color.parseColor("#12110F")
         bgRect.set(0f, 0f, w, h)
         canvas.drawRoundRect(bgRect, 10f * d, 10f * d, bgPaint)
 
@@ -147,7 +147,7 @@ class ShutterScaleView @JvmOverloads constructor(
                 val diffEv = (meteredZev!! - sZev) / 10.0
                 val txt = if (abs(diffEv) < 0.15) "M: 0.0 FÉ (OK)"
                 else String.format("M: %+.1f FÉ", diffEv)
-                devPaint.color = if (abs(diffEv) < 0.35) Color.parseColor("#10B981") else Color.parseColor("#F59E0B")
+                devPaint.color = if (abs(diffEv) < 0.35) Color.parseColor("#10B981") else Color.parseColor("#E0A82E")
                 canvas.drawText(txt, w * 0.5f, 12.5f * d, devPaint)
             }
         }
