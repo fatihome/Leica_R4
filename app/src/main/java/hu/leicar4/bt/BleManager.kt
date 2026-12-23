@@ -54,7 +54,8 @@ class BleManager(
     private val onGattChars: (List<GattCharItem>, GattCharItem?, GattCharItem?) -> Unit,
     private val onReady: () -> Unit,
     private val onRxBytes: (ByteArray) -> Unit,
-    private val onSysLog: (String) -> Unit
+    private val onSysLog: (String) -> Unit,
+    private val onUnexpectedDisconnect: (Int) -> Unit = {}
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val btManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
@@ -63,6 +64,7 @@ class BleManager(
     private var gatt: BluetoothGatt? = null
     private var bleScanning = false
     private var servicesRequested = false
+    private var userDisconnect = false
     private var pendingConnectRunnable: Runnable? = null
 
     // Non-blocking chunked TX queue (ZERO Thread.sleep on UI thread!)
@@ -212,7 +214,8 @@ class BleManager(
         stopScan()
         pendingConnectRunnable?.let { mainHandler.removeCallbacks(it) }
         val hadPrev = (gatt != null)
-        disconnect()
+        disconnect(byUser = false)
+        userDisconnect = false
         servicesRequested = false
         val label = device.name ?: device.address
         onState("Csatlakozás: $label...", false)
@@ -227,7 +230,8 @@ class BleManager(
         mainHandler.postDelayed(r, if (hadPrev) 220L else 30L)
     }
 
-    fun disconnect() {
+    fun disconnect(byUser: Boolean = true) {
+        userDisconnect = byUser
         pendingConnectRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingConnectRunnable = null
         mainHandler.removeCallbacks(mtuFallbackRunnable)
@@ -380,8 +384,14 @@ class BleManager(
                     isReady = false
                     rxChar = null
                     txChar = null
+                    // Release Android GATT client slot cleanly to avoid status=133 leaks!
+                    try { g.close() } catch (_: Exception) {}
+                    gatt = null
                     onState("Bontva ($status)", false)
                     onSysLog("BLE kapcsolat bontva (status=$status)")
+                    if (!userDisconnect) {
+                        onUnexpectedDisconnect(status)
+                    }
                 }
             }
         }
@@ -443,6 +453,7 @@ class BleManager(
                 val ok = (status == BluetoothGatt.GATT_SUCCESS)
                 onSysLog("CCCD Notify: ${if (ok) "OK (kész)" else "HIBA ($status)"}")
                 if (txChar != null && !isReady) {
+                    try { g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED) } catch (_: Exception) {}
                     isReady = true
                     onReady()
                 }

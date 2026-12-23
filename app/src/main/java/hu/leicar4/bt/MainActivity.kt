@@ -62,9 +62,9 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            // Keep screen awake in Night Red Mode
-            LaunchedEffect(ctrl.nightMode) {
-                if (ctrl.nightMode) {
+            // Keep screen awake while BLE is connected or in Night Red Mode (prevents Android Doze BLE drops)
+            LaunchedEffect(ctrl.nightMode, ctrl.isConnected) {
+                if (ctrl.nightMode || ctrl.isConnected) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         ctrl.onResume()
+        ctrl.tryAutoReconnectIfAllowed(hasConnectPermission())
     }
 
     override fun onPause() {

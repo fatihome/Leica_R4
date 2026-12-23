@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import hu.leicar4.bt.ApWizPhase
 import hu.leicar4.bt.BannerKind
 import hu.leicar4.bt.CameraController
 import hu.leicar4.bt.ServiceSection
@@ -563,7 +564,7 @@ private fun EvStepperRow(label: String, onStep: (Int) -> Unit) {
 }
 
 // ============================================================================
-// 2. REKESZ BEALLITAS — VALODI BLENDEK (pl. f/2.8 = 36), 0 ZAVARO GOMB!
+// 2. REKESZ BEALLITAS — ADAPTIV KALIBRATOR + VALODI BLENDEK (pl. f/2.8 = 36)
 // ============================================================================
 @Composable
 private fun ServiceApCurveScreen(ctrl: CameraController) {
@@ -582,11 +583,11 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. FEHÉR PAPÍROS AUTOMATA KALIBRÁTOR
-        ServiceCard(title = "FEHÉR PAPÍROS AUTOMATA KALIBRÁTOR") {
+        // 1. ADAPTÍV FEHÉR PAPÍROS KALIBRÁTOR (Csak pár eltalált kulcspont -> többit kiszámolja!)
+        ServiceCard(title = "ADAPTÍV FEHÉR PAPÍROS KALIBRÁTOR") {
             if (!ctrl.apWizActive) {
                 Text(
-                    text = "Hátlap nyitva, fehér papír a filmsíkon, erős állandó lámpa elölről, objektív a legszűkebb rekeszen (f/16 vagy f/22).",
+                    text = "Nem fut végig felesleges lépéseken: leméri a nyitott/zárt átfogást, majd csak 3 kulcspontot keres meg célzottan (összesen ~5–7 felhúzás), és a többit kiszámolja!",
                     color = p.textSecondary,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
@@ -600,10 +601,9 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                 ) {
                     Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Automata bemérés indítása (14 lépés)", fontWeight = FontWeight.Bold)
+                    Text("Adaptív kalibrátor indítása", fontWeight = FontWeight.Bold)
                 }
 
-                // Red error card if measurement had no light / no contrast (protects existing curve!)
                 ctrl.apWizError?.let { errMsg ->
                     Spacer(Modifier.height(8.dp))
                     Surface(
@@ -637,7 +637,7 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text(
-                                text = "Görbe kész (${ctrl.apWizSampleCount} pontból)! Ellenőrizd lent és nyomd meg a Mentés EEPROM-ba gombot.",
+                                text = "Görbe kiszámolva ${ctrl.apWizSampleCount} mért pontból (${ctrl.apWizShotsTaken} lövés)! Ellenőrizd lent és nyomd meg a Mentés EEPROM-ba gombot.",
                                 color = p.emerald,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -655,20 +655,17 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                     }
                 }
             } else {
-                val total = ctrl.apWizDelaysUs.size
-                val cur = ctrl.apWizStep + 1
-                val prog = (cur.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Mérés $cur / $total  •  ${ctrl.apWizStepTitle()}",
+                        text = ctrl.apWizCurrentTitle(),
                         color = p.brass,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
                     )
                     Text(
                         text = "${ctrl.apWizSampleCount} pont",
@@ -677,16 +674,44 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                LinearProgressIndicator(
-                    progress = { prog },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = p.emerald,
-                    trackColor = p.bgElevated
-                )
+
+                // Visual target status chips when seeking key stops
+                if (ctrl.apWizPhase == ApWizPhase.SEEK_TARGETS && ctrl.apWizTargets.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ctrl.apWizTargets.forEachIndexed { idx, stop ->
+                            val isHit = stop in ctrl.apWizHitTargets
+                            val isCur = idx == ctrl.apWizCurrentTargetIdx && !isHit
+                            val chipColor = when {
+                                isHit -> p.emerald
+                                isCur -> p.brass
+                                else -> p.textMuted
+                            }
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp),
+                                color = chipColor.copy(alpha = if (isHit || isCur) 0.18f else 0.08f),
+                                border = BorderStroke(1.dp, chipColor.copy(alpha = if (isHit || isCur) 0.8f else 0.3f))
+                            ) {
+                                Text(
+                                    text = "${ctrl.apStopFLabel(stop)}${if (isHit) " ✓" else ""}",
+                                    color = if (isHit || isCur) p.textPrimary else p.textMuted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Húzd fel a zárat, majd nyomd meg a Mérés gombot! Lent élőben látod a szenzor EV és NET értékét.",
+                    text = ctrl.apWizCurrentHint(),
                     color = p.textSecondary,
                     fontSize = 11.sp,
                     lineHeight = 15.sp
@@ -709,14 +734,13 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CompactSrvBtn("Előző", Modifier.weight(1f)) { ctrl.prevApWizardStep() }
-                    CompactSrvBtn("Kihagy", Modifier.weight(1f)) { ctrl.skipApWizardStep() }
-                    CompactSrvBtn("Kilép", Modifier.weight(0.9f), accent = p.ledRed) { ctrl.cancelApWizard() }
+                    CompactSrvBtn("Kihagy", Modifier.weight(1f)) { ctrl.skipApWizardTarget() }
+                    CompactSrvBtn("Kilép", Modifier.weight(1f), accent = p.ledRed) { ctrl.cancelApWizard() }
                 }
                 if (ctrl.apWizSampleCount >= 3) {
                     Spacer(Modifier.height(6.dp))
                     CompactSrvBtn(
-                        label = "Görbe kiszámítása (${ctrl.apWizSampleCount} pontból)",
+                        label = "Többi kiszámítása (${ctrl.apWizSampleCount} pontból)",
                         modifier = Modifier.fillMaxWidth(),
                         accent = p.sky
                     ) { ctrl.finishApWizard() }
@@ -741,7 +765,7 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
             }
         }
 
-        // 2. GYORS SZENZOR- ÉS REKESZPRÓBA (Nyitva vs Zárva)
+        // 2. GYORS SZENZOR- ÉS REKESZPRÓBA (Nyitva vs Zárva + 1-koppintásos javaslat)
         ServiceCard(title = "GYORS ELLENŐRZÉS (NYITVA / ZÁRVA)") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CompactSrvBtn(
@@ -766,6 +790,16 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
                     modifier = Modifier.padding(10.dp)
                 )
             }
+            val sugIdx = ctrl.apSuggestedIdx
+            val sugVal = ctrl.apSuggestedVal
+            if (sugIdx != null && sugVal != null) {
+                Spacer(Modifier.height(8.dp))
+                CompactSrvBtn(
+                    label = "Javaslat alkalmazása: ${ctrl.apStopFLabel(sugIdx)} → $sugVal",
+                    modifier = Modifier.fillMaxWidth(),
+                    accent = p.sky
+                ) { ctrl.applySuggestedApValue() }
+            }
         }
 
         // 3. GRAFIKON (Valódi blendék + számértékek 0..240)
@@ -774,7 +808,7 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
         // 4. TISZTA REKESZ BEÁLLÍTÁS (pl. f/2.8  [ - ]  36  [ + ]  [ Próbál ])
         ServiceCard(title = "REKESZ ÉRTÉKEK — ${ctrl.activeLens().name.uppercase(Locale.US)}") {
             Text(
-                text = "Koppints a számra a közvetlen beíráshoz, vagy finomíts a − / + gombokkal. A Próbál gomb felhúzott zárral beméri a kiválasztott blendét.",
+                text = "Koppints a számra a közvetlen beíráshoz, vagy finomíts a − / + gombokkal. A Próbál gomb felhúzott zárral beméri a blendét és pontosabb számot is javasol.",
                 color = p.textSecondary,
                 fontSize = 11.sp
             )
@@ -843,7 +877,6 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
         }
     }
 
-    // Direct number input dialog when tapping a value (e.g. f/2.8 -> type 36)
     editingApIdx?.let { idx ->
         var numTxt by remember(idx) { mutableStateOf(ctrl.apPoints[idx].toString()) }
         val fLbl = ctrl.apStopFLabel(idx)
@@ -1101,7 +1134,7 @@ private fun ServiceBluetoothScreen(ctrl: CameraController) {
                     Spacer(Modifier.width(6.dp))
                     Text(if (ctrl.isScanning) "Keres..." else "Keresés", fontWeight = FontWeight.Bold, maxLines = 1)
                 }
-                CompactSrvBtn("Bont", Modifier.weight(0.8f)) { ctrl.ble.disconnect() }
+                CompactSrvBtn("Bont", Modifier.weight(0.8f)) { ctrl.disconnectManual() }
                 CompactSrvBtn("PING", Modifier.weight(0.8f), accent = p.emerald) { ctrl.sendPing() }
             }
 
@@ -1124,7 +1157,7 @@ private fun ServiceBluetoothScreen(ctrl: CameraController) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Automatikus újracsatlakozás induláskor", color = p.textSecondary, fontSize = 12.sp)
+                Text("Automatikus újracsatlakozás (leszakadáskor is)", color = p.textSecondary, fontSize = 12.sp)
                 Switch(checked = ctrl.autoReconnect, onCheckedChange = { ctrl.setAutoReconnectPref(it) })
             }
             Row(
