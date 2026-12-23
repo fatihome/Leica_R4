@@ -59,7 +59,7 @@ fun ServiceHostScreen(
                 Spacer(Modifier.width(4.dp))
                 val title = when (ctrl.serviceSection) {
                     ServiceSection.CAL -> "Kalibráció & EEPROM"
-                    ServiceSection.AP_CURVE -> "Rekeszgörbe (AP0..AP6)"
+                    ServiceSection.AP_CURVE -> "Rekeszgörbe (AP0..AP7)"
                     ServiceSection.OTF_DIAG -> "OTF, Zár & DIAG"
                     ServiceSection.TEST_MODE -> "Interaktív TEST"
                     ServiceSection.BLUETOOTH -> "Bluetooth & GATT"
@@ -118,7 +118,7 @@ private fun ServiceHubGrid(ctrl: CameraController) {
             ServiceTile(
                 icon = Icons.Rounded.ShowChart,
                 title = "Rekeszgörbe",
-                subtitle = "AP0..AP6 · MAGNES_3",
+                subtitle = "AP0..AP7 · MAGNES_3",
                 accent = p.leicaRed,
                 onClick = { ctrl.serviceSection = ServiceSection.AP_CURVE },
                 modifier = Modifier.weight(1f)
@@ -418,38 +418,55 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
             CompactSrvBtn("Számít TEST-ből", Modifier.weight(1.2f), accent = p.sky) { ctrl.computeApFromTestSamples() }
         }
 
-        ServiceCard(title = "PONTENKÉNTI BEÁLLÍTÁS (250 µs / lépés)") {
-            for (i in 0..6) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(9.dp),
+            color = p.bgDial,
+            border = BorderStroke(1.dp, p.borderSubtle)
+        ) {
+            Text(
+                text = ctrl.apLastTestLine,
+                color = p.emerald,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.padding(10.dp)
+            )
+        }
+
+        ServiceCard(title = "AP0..AP7 KALIBRÁCIÓ (250 µs / lépés, 0..-7 FÉ)") {
+            for (i in 0..7) {
                 val steps = ctrl.apPoints[i]
-                val msStr = String.format(Locale.US, "%.2f ms", steps * 0.25)
+                val msStr = String.format(Locale.US, "%.1fms", steps * 0.25)
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = if (i == 0) "AP0 (0 FÉ)" else "AP$i (-$i FÉ)",
+                        text = if (i == 0) "0 FÉ" else "-$i FÉ",
                         color = p.textSecondary,
                         fontSize = 12.sp,
-                        modifier = Modifier.width(74.dp)
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.width(38.dp)
                     )
-                    IconButton(onClick = { ctrl.updateApPoint(i, steps - 1) }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Rounded.Remove, contentDescription = null, tint = p.textPrimary, modifier = Modifier.size(18.dp))
-                    }
+                    CompactSrvBtn("-5", Modifier.width(34.dp)) { ctrl.updateApPoint(i, steps - 5) }
+                    CompactSrvBtn("-1", Modifier.width(34.dp)) { ctrl.updateApPoint(i, steps - 1) }
                     Text(
-                        text = "$steps  ($msStr)",
+                        text = "$steps\n$msStr",
                         color = p.brass,
-                        fontSize = 13.sp,
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f),
                         style = TextStyle(fontFeatureSettings = "tnum")
                     )
-                    IconButton(onClick = { ctrl.updateApPoint(i, steps + 1) }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, tint = p.textPrimary, modifier = Modifier.size(18.dp))
-                    }
+                    CompactSrvBtn("+1", Modifier.width(34.dp)) { ctrl.updateApPoint(i, steps + 1) }
+                    CompactSrvBtn("+5", Modifier.width(34.dp)) { ctrl.updateApPoint(i, steps + 5) }
+                    CompactSrvBtn("Teszt", Modifier.width(52.dp), accent = p.sky) { ctrl.testApPoint(i) }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Button(
                 onClick = { ctrl.saveApCurve() },
                 modifier = Modifier.fillMaxWidth().height(46.dp),
@@ -458,7 +475,7 @@ private fun ServiceApCurveScreen(ctrl: CameraController) {
             ) {
                 Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("AP0..AP6 + SAVE mentés", fontWeight = FontWeight.Bold)
+                Text("AP0..AP7 + SAVE mentés", fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(6.dp))
             Text(ctrl.apFitInfo, color = p.textMuted, fontSize = 11.sp)

@@ -48,7 +48,7 @@ class CameraController(
     var isConnected by mutableStateOf(false)
     var isBleReady by mutableStateOf(false)
     var isScanning by mutableStateOf(false)
-    var fwVersion by mutableStateOf("v5.0")
+    var fwVersion by mutableStateOf("v5.1")
     var directMac by mutableStateOf(prefs.getString("last_mac", "") ?: "")
     var autoReconnect by mutableStateOf(store.autoReconnect)
     var useWriteNoRsp by mutableStateOf(true)
@@ -79,27 +79,19 @@ class CameraController(
     var rawTelemetryText by mutableStateOf("Sáv: - | RAW=- NET=-\nZEV=- | SD=- | M3=-")
     var shotFlashPulse by mutableIntStateOf(0)
 
-    // Phone manual mode state
+    // Phone manual mode state: 49 stops in 1/3 EV increments (ZEV 50..210)
     val shutterStops = listOf(
-        ShutterStop("15s", 50, 15.0),
-        ShutterStop("8s", 60, 8.0),
-        ShutterStop("4s", 70, 4.0),
-        ShutterStop("2s", 80, 2.0),
-        ShutterStop("1s", 90, 1.0),
-        ShutterStop("1/2", 100, 0.5),
-        ShutterStop("1/4", 110, 0.25),
-        ShutterStop("1/8", 120, 0.125),
-        ShutterStop("1/15", 130, 1.0 / 15.0),
-        ShutterStop("1/30", 140, 1.0 / 30.0),
-        ShutterStop("1/60", 150, 1.0 / 60.0),
-        ShutterStop("1/125", 160, 1.0 / 125.0),
-        ShutterStop("1/250", 170, 1.0 / 250.0),
-        ShutterStop("1/500", 180, 1.0 / 500.0),
-        ShutterStop("1/1000", 190, 1.0 / 1000.0),
-        ShutterStop("1/2000", 200, 1.0 / 2000.0),
-        ShutterStop("1/4000", 210, 1.0 / 4000.0)
-    )
-    var manShutterIdx by mutableIntStateOf(11) // 1/125
+        "15s", "13s", "10s", "8s", "6s", "5s", "4s", "3.2s", "2.5s", "2s", "1.6s", "1.3s",
+        "1s", "0.8s", "0.6s", "1/2", "1/2.5", "1/3", "1/4", "1/5", "1/6", "1/8", "1/10", "1/13",
+        "1/15", "1/20", "1/25", "1/30", "1/40", "1/50", "1/60", "1/80", "1/100", "1/125",
+        "1/160", "1/200", "1/250", "1/320", "1/400", "1/500", "1/640", "1/800", "1/1000",
+        "1/1250", "1/1600", "1/2000", "1/2500", "1/3200", "1/4000"
+    ).mapIndexed { i, lbl ->
+        val zev = (50.0 + i * (10.0 / 3.0)).roundToInt().coerceIn(50, 210)
+        val sec = 2.0.pow((90.0 - zev) / 10.0)
+        ShutterStop(lbl, zev, sec)
+    }
+    var manShutterIdx by mutableIntStateOf(33) // 1/125
     val apertureStops = mutableStateListOf<ApertureStop>()
     var manApertureIdx by mutableIntStateOf(0) // Gyűrű (OFF)
     private var pendingManShot: PendingManShot? = null
@@ -142,9 +134,10 @@ class CameraController(
     var calR by mutableIntStateOf(50)
     var calF by mutableIntStateOf(50)
 
-    // Service: AP Curve (7 points in 250 us steps)
-    val apPoints = mutableStateListOf(4, 36, 70, 128, 161, 196, 231)
-    var apFitInfo by mutableStateOf("Futtasd a TEST APERTURE tesztet, majd számítsd ki a görbét.")
+    // Service: AP Curve (8 points: AP0..AP7 = 0..-7 EV in 250 us steps)
+    val apPoints = mutableStateListOf(4, 36, 70, 128, 161, 196, 231, 240)
+    var apFitInfo by mutableStateOf("Nyomd meg a Teszt gombot egy pontnál, vagy futtasd a TEST APERTURE-t!")
+    var apLastTestLine by mutableStateOf("Utolsó APU mérés: -")
     private val apTestSamples = LinkedHashMap<Int, Double>()
 
     // Service: OTF / DIAG / TEST
@@ -165,7 +158,9 @@ class CameraController(
     private var isResumed = false
     private var awaitingQ = false
     private var lastQSentMs = 0L
+    private var lastQReplyMs = 0L
     private var pausePollUntilMs = 0L
+    private var pendingUserCmd: Pair<String, Long>? = null
     private var pingSentMs = 0L
     private val rxLineBuf = StringBuilder()
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
@@ -176,20 +171,32 @@ class CameraController(
     private val pollRunnable = object : Runnable {
         override fun run() {
             val now = System.currentTimeMillis()
+            // Flush queued user command if awaitingQ timed out (>1400 ms)
+            val queued = pendingUserCmd
+            if (queued != null && (!awaitingQ || (now - lastQSentMs) > 1400L)) {
+                pendingUserCmd = null
+                awaitingQ = false
+                sendCmdNow(queued.first, queued.second)
+                handler.postDelayed(this, 300L)
+                return
+            }
+
             val onViewfinder = !inServiceMode && dailyTab == DailyTab.VIEWFINDER
             val onCalRaw = inServiceMode && serviceSection == ServiceSection.CAL
             if (isResumed && (onViewfinder || onCalRaw) && autoPoll &&
                 ::ble.isInitialized && ble.isConnected && ble.isReady && !testActive && !timerRunning
             ) {
                 if (now >= pausePollUntilMs) {
-                    if (!awaitingQ || (now - lastQSentMs) > 1500L) {
+                    val readyForNext = (!awaitingQ && (now - lastQReplyMs) >= 400L) ||
+                        (awaitingQ && (now - lastQSentMs) > 2600L)
+                    if (readyForNext) {
                         awaitingQ = true
                         lastQSentMs = now
                         sendCmdSilent("Q")
                     }
                 }
             }
-            handler.postDelayed(this, 500L)
+            handler.postDelayed(this, 250L)
         }
     }
 
@@ -448,11 +455,15 @@ class CameraController(
     // --- Manual Mode Calculations ---
     private fun rebuildManualApertureStops() {
         val f0 = activeLens().maxAperture.coerceIn(1.0, 8.0)
+        val stdStops = doubleArrayOf(1.4, 2.0, 2.8, 4.0, 5.6, 8.0, 11.0, 16.0, 22.0)
         apertureStops.clear()
         apertureStops.add(ApertureStop("Gyűrű", null, null))
-        for (stop in 0..6) {
-            val fVal = f0 * 2.0.pow(stop / 2.0)
-            apertureStops.add(ApertureStop("f/${formatFNumber(fVal)}", stop * 10, fVal))
+        apertureStops.add(ApertureStop("f/${formatFNumber(f0)}", 0, f0))
+        for (f in stdStops) {
+            if (f > f0 * 1.07) {
+                val sd = (10.0 * 2.0 * (ln(f / f0) / ln(2.0))).roundToInt().coerceIn(0, 80)
+                apertureStops.add(ApertureStop("f/${formatFNumber(f)}", sd, f))
+            }
         }
         if (manApertureIdx !in apertureStops.indices) manApertureIdx = 0
     }
@@ -597,11 +608,18 @@ class CameraController(
         }
     }
 
+    fun testApPoint(idx: Int) {
+        if (idx !in apPoints.indices) return
+        val us = apPoints[idx] * 250
+        apLastTestLine = "AP$idx teszt ($us µs) fut..."
+        sendCmd("APU=$us", pausePollMs = 4500L)
+    }
+
     fun saveApCurve() {
-        val cmds = (0..6).map { "AP$it=${apPoints[it]}" } + "SAVE"
-        pausePollUntilMs = System.currentTimeMillis() + 2500L
+        val cmds = (0..7).map { "AP$it=${apPoints[it]}" } + "SAVE"
+        pausePollUntilMs = System.currentTimeMillis() + 3000L
         cmds.forEachIndexed { i, c ->
-            handler.postDelayed({ sendCmd(c, pausePollMs = 1500L) }, i * 140L)
+            handler.postDelayed({ sendCmdNow(c, pausePollMs = 1500L) }, i * 150L)
         }
     }
 
@@ -611,12 +629,13 @@ class CameraController(
             return
         }
         val sorted = apTestSamples.entries.sortedBy { it.key }
-        for (stop in 0..6) {
+        for (stop in 0..7) {
             val targetEv = stop.toDouble()
             val hiIdx = sorted.indexOfFirst { it.value >= targetEv }
             val delayUs = when {
                 stop == 0 -> 1000.0
-                hiIdx <= 0 -> sorted.first().key.toDouble()
+                hiIdx < 0 -> sorted.last().key.toDouble()
+                hiIdx == 0 -> sorted.first().key.toDouble()
                 else -> {
                     val p0 = sorted[hiIdx - 1]
                     val p1 = sorted[hiIdx]
@@ -652,6 +671,16 @@ class CameraController(
     }
 
     fun sendCmd(cmd: String, pausePollMs: Long = 1500L) {
+        if (cmd != "Q" && awaitingQ && (System.currentTimeMillis() - lastQSentMs) < 1350L) {
+            // Wait for in-flight Q reply so PIC never drops the user command!
+            pendingUserCmd = cmd to pausePollMs
+            pausePollUntilMs = System.currentTimeMillis() + pausePollMs
+            return
+        }
+        sendCmdNow(cmd, pausePollMs)
+    }
+
+    private fun sendCmdNow(cmd: String, pausePollMs: Long) {
         pausePollUntilMs = System.currentTimeMillis() + pausePollMs
         val payload = buildPayload(cmd)
         if (ble.send(payload)) {
@@ -709,7 +738,17 @@ class CameraController(
         }
         if (line.startsWith("Q:")) {
             awaitingQ = false
+            lastQReplyMs = System.currentTimeMillis()
             parseQueryOrDisp(line.removePrefix("Q:"), isShotEvent = false)
+            pendingUserCmd?.let { (uCmd, uPause) ->
+                pendingUserCmd = null
+                handler.postDelayed({ sendCmdNow(uCmd, uPause) }, 30L)
+            }
+            return
+        }
+        if (line.startsWith("OK:APU=")) {
+            apLastTestLine = line.removePrefix("OK:")
+            pausePollUntilMs = System.currentTimeMillis() + 300L
             return
         }
         if (line.startsWith("EVT:SHOT ")) {

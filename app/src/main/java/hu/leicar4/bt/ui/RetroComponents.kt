@@ -524,12 +524,12 @@ fun RetroApertureCurveChart(
 ) {
     val p = LocalLeicaPalette.current
     val density = LocalDensity.current
-    val xLabels = remember { arrayOf("0", "-1", "-2", "-3", "-4", "-5", "-6") }
+    val count = points.size.coerceAtLeast(2)
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(165.dp)
+            .height(170.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(p.bgDial)
             .border(1.dp, p.borderSubtle, RoundedCornerShape(12.dp))
@@ -549,7 +549,7 @@ fun RetroApertureCurveChart(
         }
         val valPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
             textAlign = AndroidPaint.Align.CENTER
-            textSize = 9f * d
+            textSize = 8.5f * d
             color = p.brass.toArgb()
             isFakeBoldText = true
         }
@@ -561,22 +561,24 @@ fun RetroApertureCurveChart(
             drawContext.canvas.nativeCanvas.drawText("${i * 20}", padL - 5f * d, y + 3f * d, lblPaint)
         }
 
+        val denom = (count - 1).toFloat()
         val curvePath = Path()
         lblPaint.textAlign = AndroidPaint.Align.CENTER
-        for (i in 0 until 7) {
-            val x = padL + cw * (i / 6f)
+        for (i in 0 until count) {
+            val x = padL + cw * (i / denom)
             val ms = (points.getOrElse(i) { 0 }.coerceIn(0, 240)) * 0.25f
             val y = bottom - ch * (ms / 60f).coerceIn(0f, 1f)
             if (i == 0) curvePath.moveTo(x, y) else curvePath.lineTo(x, y)
-            drawContext.canvas.nativeCanvas.drawText(xLabels[i], x, bottom + 15f * d, lblPaint)
+            val xLbl = if (i == 0) "0" else "-$i"
+            drawContext.canvas.nativeCanvas.drawText(xLbl, x, bottom + 15f * d, lblPaint)
         }
         drawPath(curvePath, color = p.leicaRed, style = Stroke(width = 2.5f * d, cap = StrokeCap.Round))
 
-        for (i in 0 until 7) {
-            val x = padL + cw * (i / 6f)
+        for (i in 0 until count) {
+            val x = padL + cw * (i / denom)
             val ms = (points.getOrElse(i) { 0 }.coerceIn(0, 240)) * 0.25f
             val y = bottom - ch * (ms / 60f).coerceIn(0f, 1f)
-            drawCircle(color = p.ledRed, radius = 4.2f * d, center = Offset(x, y))
+            drawCircle(color = p.ledRed, radius = 4.0f * d, center = Offset(x, y))
             drawContext.canvas.nativeCanvas.drawText(String.format("%.1f", ms), x, y - 7f * d, valPaint)
         }
     }
