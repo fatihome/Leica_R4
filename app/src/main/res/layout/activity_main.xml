@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -19,8 +20,9 @@
         android:paddingBottom="8dp">
 
         <View
-            android:layout_width="14dp"
-            android:layout_height="14dp"
+            android:id="@+id/viewLeicaDot"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
             android:background="@drawable/bg_leica_dot" />
 
         <LinearLayout
@@ -53,7 +55,7 @@
                     android:paddingEnd="6dp"
                     android:paddingTop="1dp"
                     android:paddingBottom="1dp"
-                    android:text="v3.0"
+                    android:text="v4.0"
                     android:textColor="@color/text_secondary"
                     android:textSize="10sp"
                     android:fontFamily="monospace" />
@@ -84,32 +86,51 @@
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnScan"
-            android:layout_width="wrap_content"
+            android:id="@+id/btnNightToggle"
+            android:layout_width="36dp"
             android:layout_height="36dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minWidth="0dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="Keresés"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:text="R"
             android:textSize="12sp"
-            android:textColor="#FFFFFF"
-            app:backgroundTint="@color/leica_red"
+            android:textStyle="bold"
+            android:textColor="@color/led_red"
+            app:backgroundTint="@color/bg_card_alt"
+            app:strokeColor="@color/stroke_subtle"
+            app:strokeWidth="1dp"
             app:cornerRadius="10dp" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnDisconnect"
+            android:id="@+id/btnTopBt"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="5dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minWidth="0dp"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
-            android:text="Bont"
-            android:textSize="12sp"
+            android:text="BT"
+            android:textSize="11sp"
+            android:textColor="#FFFFFF"
+            app:backgroundTint="@color/leica_red"
+            app:cornerRadius="10dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnServiceToggle"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginStart="5dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="Szerviz"
+            android:textSize="11sp"
             android:textColor="@color/text_primary"
             app:backgroundTint="@color/bg_card_alt"
             app:strokeColor="@color/stroke_subtle"
@@ -122,17 +143,47 @@
         android:layout_height="1dp"
         android:background="@color/stroke_subtle" />
 
-    <!-- TARTALOM TERULET (5 FUL) -->
+    <!-- SZERVIZ MENU FELSO VALASZTOSAV (csak Szerviz modban lathato) -->
+    <LinearLayout
+        android:id="@+id/serviceTopBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@color/bg_card"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:visibility="gone">
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none">
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <com.google.android.material.button.MaterialButton android:id="@+id/srvTabCal" android:layout_width="wrap_content" android:layout_height="34dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Kalibráció" android:textSize="11sp" android:singleLine="true" app:cornerRadius="17dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/srvTabAp" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="5dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:text="AP görbe" android:textSize="11sp" android:singleLine="true" app:cornerRadius="17dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/srvTabDiag" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="5dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:text="OTF / TEST" android:textSize="11sp" android:singleLine="true" app:cornerRadius="17dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/srvTabBt" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="5dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Bluetooth" android:textSize="11sp" android:singleLine="true" app:cornerRadius="17dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/srvTabTerm" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="5dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:text="Terminál" android:textSize="11sp" android:singleLine="true" app:cornerRadius="17dp" />
+            </LinearLayout>
+        </HorizontalScrollView>
+    </LinearLayout>
+
+    <!-- FO TARTALOM TERULET -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
         <!-- ================================================================ -->
-        <!-- 1. FUL: ELO FENYMERO (KERESO)                                     -->
+        <!-- NAPI 1: KERESO ES TAVKIOLDO                                      -->
         <!-- ================================================================ -->
         <ScrollView
-            android:id="@+id/panelMeter"
+            android:id="@+id/panelViewfinder"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:padding="10dp"
@@ -145,11 +196,12 @@
 
                 <!-- Kereso Hero Kartya -->
                 <LinearLayout
+                    android:id="@+id/cardViewfinder"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_viewfinder"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="14dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -162,13 +214,13 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:background="@drawable/bg_badge_mode"
-                            android:paddingStart="12dp"
-                            android:paddingEnd="12dp"
-                            android:paddingTop="4dp"
-                            android:paddingBottom="4dp"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:paddingTop="3dp"
+                            android:paddingBottom="3dp"
                             android:text="MOD: ---"
                             android:textColor="#FFFFFF"
-                            android:textSize="12sp"
+                            android:textSize="11sp"
                             android:textStyle="bold"
                             android:fontFamily="monospace" />
 
@@ -176,13 +228,13 @@
                             android:id="@+id/tvSafetyBadge"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:background="@drawable/bg_pill_subtle"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp"
-                            android:paddingTop="3dp"
-                            android:paddingBottom="3dp"
-                            android:text="SAFETY SHIFT *"
+                            android:paddingStart="7dp"
+                            android:paddingEnd="7dp"
+                            android:paddingTop="2dp"
+                            android:paddingBottom="2dp"
+                            android:text="SHIFT *"
                             android:textColor="@color/amber"
                             android:textSize="10sp"
                             android:textStyle="bold"
@@ -204,35 +256,46 @@
                             android:fontFamily="monospace" />
                     </LinearLayout>
 
-                    <!-- Nagy keresoi LED zarido -->
+                    <!-- Nagy LED zarido -->
                     <TextView
                         android:id="@+id/tvShutterBig"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:layout_marginBottom="4dp"
+                        android:layout_marginTop="6dp"
                         android:gravity="center"
                         android:text="---"
                         android:textColor="@color/led_red"
-                        android:textSize="48sp"
+                        android:textSize="50sp"
                         android:textStyle="bold"
                         android:fontFamily="monospace" />
 
+                    <!-- Leica R4 vizszintes LED skala -->
+                    <hu.leicar4.bt.ShutterScaleView
+                        android:id="@+id/shutterScaleView"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp" />
+
+                    <!-- Schwarzschild reciprocitas javaslat (csak >=1s-nel lathato) -->
                     <TextView
-                        android:id="@+id/tvSubShutter"
+                        android:id="@+id/tvReciprocity"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_service_bar"
                         android:gravity="center"
-                        android:text="Várakozás a Leica R4 telemetriára..."
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp"
-                        android:fontFamily="monospace" />
+                        android:padding="6dp"
+                        android:textColor="@color/amber"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:fontFamily="monospace"
+                        android:visibility="gone" />
 
-                    <!-- 3 fotos mertekegyseg oszlop: F / ISO / M3 vagy SET -->
+                    <!-- 3 fo fotos adat: Blende / ISO / M3 vagy SET -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="10dp"
                         android:orientation="horizontal">
 
                         <LinearLayout
@@ -243,23 +306,8 @@
                             android:gravity="center"
                             android:orientation="vertical"
                             android:padding="8dp">
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="BLENDE"
-                                android:textColor="@color/text_muted"
-                                android:textSize="10sp"
-                                android:letterSpacing="0.08" />
-                            <TextView
-                                android:id="@+id/tvApertureVal"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="f/--"
-                                android:textColor="@color/text_primary"
-                                android:textSize="16sp"
-                                android:textStyle="bold"
-                                android:fontFamily="monospace" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="BLENDE" android:textColor="@color/text_muted" android:textSize="9sp" android:letterSpacing="0.08" />
+                            <TextView android:id="@+id/tvApertureVal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="f/--" android:textColor="@color/text_primary" android:textSize="16sp" android:textStyle="bold" android:fontFamily="monospace" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -271,23 +319,8 @@
                             android:gravity="center"
                             android:orientation="vertical"
                             android:padding="8dp">
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="ISO"
-                                android:textColor="@color/text_muted"
-                                android:textSize="10sp"
-                                android:letterSpacing="0.08" />
-                            <TextView
-                                android:id="@+id/tvIsoVal"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="---"
-                                android:textColor="@color/text_primary"
-                                android:textSize="16sp"
-                                android:textStyle="bold"
-                                android:fontFamily="monospace" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ISO" android:textColor="@color/text_muted" android:textSize="9sp" android:letterSpacing="0.08" />
+                            <TextView android:id="@+id/tvIsoVal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="---" android:textColor="@color/text_primary" android:textSize="16sp" android:textStyle="bold" android:fontFamily="monospace" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -299,83 +332,26 @@
                             android:gravity="center"
                             android:orientation="vertical"
                             android:padding="8dp">
-                            <TextView
-                                android:id="@+id/tvAuxLbl"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="M3 / SET"
-                                android:textColor="@color/text_muted"
-                                android:textSize="10sp"
-                                android:letterSpacing="0.08" />
-                            <TextView
-                                android:id="@+id/tvAuxVal"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="-"
-                                android:textColor="@color/amber"
-                                android:textSize="15sp"
-                                android:textStyle="bold"
-                                android:fontFamily="monospace" />
+                            <TextView android:id="@+id/tvAuxLbl" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MÉRÉS" android:textColor="@color/text_muted" android:textSize="9sp" android:letterSpacing="0.08" />
+                            <TextView android:id="@+id/tvAuxVal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="-" android:textColor="@color/amber" android:textSize="14sp" android:textStyle="bold" android:fontFamily="monospace" />
                         </LinearLayout>
                     </LinearLayout>
+
+                    <!-- Aktiv tekercs + objektiv osszefoglalo sor -->
+                    <TextView
+                        android:id="@+id/tvActiveGear"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center"
+                        android:text="Summilux-R 50 (50mm f/1.4)  •  Tekercs #01 (0/36)"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
                 </LinearLayout>
 
-                <!-- Fő kioldo es vezerlo gombok -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnShot"
-                        android:layout_width="0dp"
-                        android:layout_height="52dp"
-                        android:layout_weight="1.35"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:text="● EXPONÁL (SHOT)"
-                        android:textColor="#FFFFFF"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        app:backgroundTint="@color/leica_red"
-                        app:cornerRadius="12dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnStat"
-                        android:layout_width="0dp"
-                        android:layout_height="52dp"
-                        android:layout_weight="0.8"
-                        android:layout_marginStart="6dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:text="STAT"
-                        android:textColor="@color/text_primary"
-                        android:textSize="12sp"
-                        app:backgroundTint="@color/bg_card_alt"
-                        app:strokeColor="@color/stroke_subtle"
-                        app:strokeWidth="1dp"
-                        app:cornerRadius="12dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnPing"
-                        android:layout_width="0dp"
-                        android:layout_height="52dp"
-                        android:layout_weight="0.8"
-                        android:layout_marginStart="6dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:text="PING"
-                        android:textColor="@color/text_primary"
-                        android:textSize="12sp"
-                        app:backgroundTint="@color/bg_card_alt"
-                        app:strokeColor="@color/stroke_subtle"
-                        app:strokeWidth="1dp"
-                        app:cornerRadius="12dp" />
-                </LinearLayout>
-
-                <!-- Stream mod (L=0 / L=1 / L=2) + PING eredmeny -->
+                <!-- Intelligens tavkioldo kartya -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -393,16 +369,16 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="TELEMETRIA STREAM"
+                            android:text="TÁVKIOLDÓ ÉS ÖNKIOLDÓ"
                             android:textColor="@color/text_secondary"
-                            android:textSize="11sp"
+                            android:textSize="10sp"
                             android:textStyle="bold"
                             android:letterSpacing="0.06" />
                         <TextView
-                            android:id="@+id/tvPingResult"
+                            android:id="@+id/tvTimerStatus"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="PING: -"
+                            android:text="Azonnali"
                             android:textColor="@color/emerald"
                             android:textSize="11sp"
                             android:fontFamily="monospace" />
@@ -413,54 +389,50 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnDelay0" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:text="0s" android:textSize="11sp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnDelay2" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="5dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="2s" android:textSize="11sp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnDelay10" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="5dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="10s" android:textSize="11sp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnInterval" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1.3" android:layout_marginStart="5dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="Intervallum" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnLogOff"
+                            android:id="@+id/btnShot"
                             android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
+                            android:layout_height="52dp"
+                            android:layout_weight="1.6"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
-                            android:text="L=0 KI"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="9dp" />
+                            android:text="● EXPONÁL"
+                            android:textColor="#FFFFFF"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/leica_red"
+                            app:cornerRadius="12dp" />
+
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnLogOn"
+                            android:id="@+id/btnPollNow"
                             android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
+                            android:layout_height="52dp"
+                            android:layout_weight="0.9"
                             android:layout_marginStart="6dp"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
-                            android:text="L=1 Teljes"
-                            android:textSize="11sp"
+                            android:text="Mér (Q)"
                             android:textColor="@color/text_primary"
+                            android:textSize="12sp"
                             app:backgroundTint="@color/bg_card_alt"
                             app:strokeColor="@color/stroke_subtle"
                             app:strokeWidth="1dp"
-                            app:cornerRadius="9dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnLogCompact"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="6dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="L=2 Kompakt"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="9dp" />
+                            app:cornerRadius="12dp" />
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Reszletes nyers muszeradatok kartya -->
+                <!-- Kompakt szenzor-allapot kartya -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -468,417 +440,206 @@
                     android:background="@drawable/bg_card"
                     android:orientation="vertical"
                     android:padding="12dp">
-
-                    <TextView
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="SZENZOR ÉS TÁRCSA ADATOK (CSV / DISP)"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.06" />
-
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="ÉLŐ MŰSZERADATOK (Q LEKÉRDEZÉS)"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="0.06" />
+                        <CheckBox
+                            android:id="@+id/cbAutoPoll"
+                            android:layout_width="wrap_content"
+                            android:layout_height="28dp"
+                            android:checked="true"
+                            android:text="Élő Q"
+                            android:textColor="@color/emerald"
+                            android:textSize="11sp" />
+                    </LinearLayout>
                     <TextView
                         android:id="@+id/tvTelemetry"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:fontFamily="monospace"
-                        android:textColor="@color/text_primary"
-                        android:textSize="12sp"
-                        android:lineSpacingExtra="3dp"
-                        android:text="Mód / Sáv : -\nRAW / NET : -\nEV / ZEV  : -\nISO / REK : -\nD0 / D4   : -\nC / S / SD: -" />
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="Várakozás a Q válaszra..." />
                 </LinearLayout>
 
             </LinearLayout>
         </ScrollView>
 
         <!-- ================================================================ -->
-        <!-- 2. FUL: KALIBRACIO, EEPROM ES AP0..AP6 REKESZGORBE               -->
+        <!-- NAPI 2: TEKERCSNAPLO ES OBJEKTIV VALASZTO                        -->
         <!-- ================================================================ -->
-        <ScrollView
-            android:id="@+id/panelCal"
+        <LinearLayout
+            android:id="@+id/panelRoll"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:orientation="vertical"
             android:padding="10dp"
-            android:clipToPadding="false"
             android:visibility="gone">
 
+            <!-- Aktiv tekercs es objektiv beallitas -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="12dp">
 
-                <!-- Fenymeresi mod + AS7341 kapcsolo -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_card"
-                    android:orientation="vertical"
-                    android:padding="12dp">
-
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
                     <TextView
-                        android:layout_width="match_parent"
+                        android:id="@+id/tvRollHeader"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="FÉNYMÉRÉSI MÓD ÉS AS7341 STREAM"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.06" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnMode0"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="M=0 AN6"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="9dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnMode1"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="5dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="M=1 Fix"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="9dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnMode2"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="5dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="M=2 Auto"
-                            android:textSize="11sp"
-                            android:textColor="#FFFFFF"
-                            app:backgroundTint="@color/leica_red"
-                            app:cornerRadius="9dp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:orientation="horizontal">
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnAsOn"
-                            android:layout_width="0dp"
-                            android:layout_height="36dp"
-                            android:layout_weight="1"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="AS7341 BE (A=1)"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="9dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnAsOff"
-                            android:layout_width="0dp"
-                            android:layout_height="36dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="6dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="AS7341 KI (A=0)"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="9dp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- EEPROM alap kalibracio (SET: atomi mentes) -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_card"
-                    android:orientation="vertical"
-                    android:padding="12dp">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="EEPROM KALIBRÁCIÓ (EGYSOROS SET:)"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.06" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnCalRead"
-                            android:layout_width="0dp"
-                            android:layout_height="36dp"
-                            android:layout_weight="1"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="CAL?"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="8dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnZero"
-                            android:layout_width="0dp"
-                            android:layout_height="36dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="5dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="ZERO"
-                            android:textSize="11sp"
-                            android:textColor="@color/sky"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="8dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnCalSave"
-                            android:layout_width="0dp"
-                            android:layout_height="36dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="5dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="SAVE"
-                            android:textSize="11sp"
-                            android:textColor="@color/emerald"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="8dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnCalDef"
-                            android:layout_width="0dp"
-                            android:layout_height="36dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="5dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="DEF"
-                            android:textSize="11sp"
-                            android:textColor="@color/amber"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="8dp" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvCalRaw"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:background="@drawable/bg_input"
-                        android:padding="8dp"
-                        android:fontFamily="monospace"
-                        android:textColor="@color/sky"
-                        android:textSize="11sp"
-                        android:text="CAL: (nyomd meg a CAL? gombot)" />
-
-                    <!-- 3x3 szammezok -->
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="C= Fény EV (83)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etCapCal" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="83" android:textColor="@color/text_primary" android:textSize="13sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="S= Szelektív (72)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etSelOff" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="72" android:textColor="@color/text_primary" android:textSize="13sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="O= Zár EV (10)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etEvOff" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="10" android:textColor="@color/text_primary" android:textSize="13sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Z= Sötét D0 (3)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etDark0" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="3" android:textColor="@color/text_primary" android:textSize="13sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="D= Szivárg. D4 (4)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etDark4" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="4" android:textColor="@color/text_primary" android:textSize="13sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="T= Fix ms (50)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etCapMs" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="50" android:textColor="@color/text_primary" android:textSize="13sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="I= ISO off (50)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etIsoCal" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="50" android:textColor="@color/text_primary" android:textSize="13sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="R= Rekesz off (50)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etRekCal" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="50" android:textColor="@color/text_primary" android:textSize="13sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="F= Fény off (50)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etFenyCal" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="50" android:textColor="@color/text_primary" android:textSize="13sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                    </LinearLayout>
-
+                        android:layout_weight="1"
+                        android:text="Tekercs #01  •  0 / 36 kocka"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnCalApply"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginTop="10dp"
+                        android:id="@+id/btnNewRoll"
+                        android:layout_width="wrap_content"
+                        android:layout_height="30dp"
+                        android:minWidth="0dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
-                        android:text="SET: Küldés és EEPROM mentés"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        app:backgroundTint="@color/leica_red"
-                        app:cornerRadius="10dp" />
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="Új tekercs"
+                        android:textSize="10sp"
+                        android:textColor="@color/amber"
+                        app:backgroundTint="@color/bg_card_alt"
+                        app:strokeColor="@color/stroke_subtle"
+                        app:strokeWidth="1dp"
+                        app:cornerRadius="8dp" />
                 </LinearLayout>
 
-                <!-- 7-pontos rekeszmagnes gorbe (AP0..AP6) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_card"
-                    android:orientation="vertical"
-                    android:padding="12dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="REKESZGÖRBE AP0..AP6 (250 µs/lépés)"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
-                            android:letterSpacing="0.05" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnApRead"
-                            android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:paddingStart="10dp"
-                            android:paddingEnd="10dp"
-                            android:text="AP?"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="8dp" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvApMsSummary"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:background="@drawable/bg_input"
-                        android:padding="8dp"
-                        android:fontFamily="monospace"
-                        android:textColor="@color/amber"
-                        android:textSize="11sp"
-                        android:text="0:1.0ms  -1:9.0ms  -2:17.5ms  -3:32.0ms\n-4:40.25ms  -5:49.0ms  -6:57.75ms" />
-
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP0 (0)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etAp0" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="4" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP1 (-1)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etAp1" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="36" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP2 (-2)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etAp2" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="70" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP3 (-3)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etAp3" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="128" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP4 (-4)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etAp4" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="161" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP5 (-5)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etAp5" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="196" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP6 (-6)" android:textColor="@color/text_secondary" android:textSize="10sp" />
-                            <EditText android:id="@+id/etAp6" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="231" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
-                        </LinearLayout>
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnApSave"
-                            android:layout_width="0dp"
-                            android:layout_height="36dp"
-                            android:layout_weight="1.2"
-                            android:layout_marginStart="6dp"
-                            android:layout_gravity="bottom"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="AP mentés"
-                            android:textSize="11sp"
-                            android:textColor="#FFFFFF"
-                            app:backgroundTint="@color/leica_red"
-                            app:cornerRadius="8dp" />
-                    </LinearLayout>
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView android:layout_width="58dp" android:layout_height="wrap_content" android:text="Film:" android:textColor="@color/text_secondary" android:textSize="11sp" />
+                    <Spinner android:id="@+id/spFilmStock" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_input" />
                 </LinearLayout>
 
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView android:layout_width="58dp" android:layout_height="wrap_content" android:text="Optika:" android:textColor="@color/text_secondary" android:textSize="11sp" />
+                    <Spinner android:id="@+id/spLens" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_input" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAddLens"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="6dp"
+                        android:minWidth="0dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:paddingStart="0dp"
+                        android:paddingEnd="0dp"
+                        android:text="+"
+                        android:textSize="16sp"
+                        android:textColor="@color/text_primary"
+                        app:backgroundTint="@color/bg_card_alt"
+                        app:strokeColor="@color/stroke_subtle"
+                        app:strokeWidth="1dp"
+                        app:cornerRadius="8dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <CheckBox
+                        android:id="@+id/cbAutoLog"
+                        android:layout_width="0dp"
+                        android:layout_height="32dp"
+                        android:layout_weight="1"
+                        android:checked="true"
+                        android:text="Automatikus mentés (EVT:SHOT)"
+                        android:textColor="@color/text_primary"
+                        android:textSize="11sp" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnExportCsv"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:minWidth="0dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="CSV Export"
+                        android:textSize="11sp"
+                        android:textColor="@color/emerald"
+                        app:backgroundTint="@color/bg_card_alt"
+                        app:strokeColor="@color/stroke_subtle"
+                        app:strokeWidth="1dp"
+                        app:cornerRadius="8dp" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnLogManualFrame"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="+ Aktuális mérés rögzítése kockaként"
+                    android:textSize="12sp"
+                    android:textColor="#FFFFFF"
+                    app:backgroundTint="@color/leica_red"
+                    app:cornerRadius="9dp" />
             </LinearLayout>
-        </ScrollView>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="4dp"
+                android:text="RÖGZÍTETT KOCKÁK (érints: megjegyzés, hosszan: törlés)"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.05" />
+
+            <ListView
+                android:id="@+id/lvFrames"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card"
+                android:divider="@color/stroke_subtle"
+                android:dividerHeight="1dp"
+                android:padding="4dp" />
+        </LinearLayout>
 
         <!-- ================================================================ -->
-        <!-- 3. FUL: SPEKTRUM (AS7341), OTF / DIAG ES TESZT VARAZSLO          -->
+        <!-- NAPI 3: FENY ES SZIN (AS7341 KELVIN + SPEKTRUM + SZURO)          -->
         <!-- ================================================================ -->
         <ScrollView
-            android:id="@+id/panelSpec"
+            android:id="@+id/panelColor"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:padding="10dp"
@@ -890,13 +651,13 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- AS7341 Spektralis szenzor kartya -->
+                <!-- Szinhomerseklet es NIR Hero -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_card"
+                    android:background="@drawable/bg_viewfinder"
                     android:orientation="vertical"
-                    android:padding="12dp">
+                    android:padding="14dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -907,9 +668,9 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="AS7341 SPEKTRÁLIS SZENZOR"
+                            android:text="AS7341 SZÍNHŐMÉRSÉKLET &amp; NIR"
                             android:textColor="@color/text_secondary"
-                            android:textSize="11sp"
+                            android:textSize="10sp"
                             android:textStyle="bold"
                             android:letterSpacing="0.06" />
                         <TextView
@@ -922,43 +683,81 @@
                             android:fontFamily="monospace" />
                     </LinearLayout>
 
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_pill_subtle"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="8dp">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="BECSÜLT CCT" android:textColor="@color/text_muted" android:textSize="9sp" />
+                            <TextView android:id="@+id/tvAsKelvin" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="---- K" android:textColor="@color/amber" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="6dp"
+                            android:background="@drawable/bg_pill_subtle"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="8dp">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="NIR / CLR" android:textColor="@color/text_muted" android:textSize="9sp" />
+                            <TextView android:id="@+id/tvAsNir" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="--.-%" android:textColor="@color/sky" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvFilterHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center"
+                        android:text="Szűrőjavaslat: indíts AS mérést"
+                        android:textColor="@color/emerald"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- 10-savos spektrum grafikon -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
                     <hu.leicar4.bt.SpectrumBarView
                         android:id="@+id/spectrumView"
                         android:layout_width="match_parent"
-                        android:layout_height="155dp"
-                        android:layout_marginTop="8dp" />
+                        android:layout_height="170dp" />
 
                     <TextView
                         android:id="@+id/tvAsMetrics"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="8dp"
                         android:background="@drawable/bg_input"
                         android:padding="8dp"
                         android:fontFamily="monospace"
                         android:textColor="@color/text_primary"
                         android:textSize="11sp"
-                        android:text="Nyomd meg az AS mérés gombot a 10 csatorna kiolvasásához." />
+                        android:text="F1..F8, CLR, NIR adatok itt jelennek meg." />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="10dp"
                         android:orientation="horizontal"
                         android:gravity="center_vertical">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Gain:"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="12sp" />
-                        <Spinner
-                            android:id="@+id/spAsGain"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="6dp"
-                            android:background="@drawable/bg_input" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Gain:" android:textColor="@color/text_secondary" android:textSize="12sp" />
+                        <Spinner android:id="@+id/spAsGain" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="6dp" android:background="@drawable/bg_input" />
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnAsMeasure"
                             android:layout_width="wrap_content"
@@ -973,8 +772,117 @@
                             app:cornerRadius="9dp" />
                     </LinearLayout>
                 </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
 
-                <!-- OTF filmsik es 6-savos DIAG kartya -->
+        <!-- ================================================================ -->
+        <!-- SZERVIZ 1: VIZUALIS KALIBRACIO ES EEPROM                         -->
+        <!-- ================================================================ -->
+        <ScrollView
+            android:id="@+id/panelSrvCal"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="10dp"
+            android:clipToPadding="false"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <!-- Vizualis +/- EV lepegeto + referencia fenymerehez igazitas -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="EGYSZERŰ FÉNYMÉRŐ KALIBRÁLÁS (FÉ LÉPÉSEK)"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.06" />
+
+                    <TextView
+                        android:id="@+id/tvCalVisualInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:fontFamily="monospace"
+                        android:textColor="@color/sky"
+                        android:textSize="12sp"
+                        android:text="Alap C=83 | Szelektív S=72 (+2.2 FÉ)" />
+
+                    <!-- C stepper -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+                        <TextView android:layout_width="42dp" android:layout_height="wrap_content" android:text="Alap:" android:textColor="@color/text_secondary" android:textSize="11sp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnCm5" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:text="-0.5" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnCm1" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="-0.1" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnCp1" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="+0.1" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnCp5" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="+0.5" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                    </LinearLayout>
+
+                    <!-- S stepper -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+                        <TextView android:layout_width="42dp" android:layout_height="wrap_content" android:text="Spot:" android:textColor="@color/text_secondary" android:textSize="11sp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnSm5" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:text="-0.5" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnSm1" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="-0.1" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnSp1" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="+0.1" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnSp5" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="+0.5" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                    </LinearLayout>
+
+                    <!-- Referencia EV100 igazitas -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+                        <EditText
+                            android:id="@+id/etRefEv"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_input"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:inputType="numberDecimal|numberSigned"
+                            android:hint="Külső fénymérő EV100 (pl. 11.2)"
+                            android:textColor="@color/text_primary"
+                            android:textColorHint="@color/text_muted"
+                            android:textSize="12sp"
+                            android:fontFamily="monospace" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnMatchRefEv"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="6dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Igazít"
+                            android:textSize="11sp"
+                            android:textColor="#FFFFFF"
+                            app:backgroundTint="@color/emerald"
+                            app:cornerRadius="8dp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Fenymeresi mod + Stream + EEPROM muveletek -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -986,63 +894,279 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="OTF FILMSÍK, MECHANIKAI IDŐK ÉS DIAG"
+                        android:text="ÜZEMMÓD, STREAM ÉS EEPROM MŰVELETEK"
                         android:textColor="@color/text_secondary"
-                        android:textSize="11sp"
+                        android:textSize="10sp"
                         android:textStyle="bold"
                         android:letterSpacing="0.06" />
 
-                    <LinearLayout
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnMode0" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:text="M=0 AN6" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnMode1" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="M=1 Fix" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnMode2" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="M=2 Auto" android:textSize="11sp" android:textColor="#FFFFFF" app:backgroundTint="@color/leica_red" app:cornerRadius="8dp" />
+                    </LinearLayout>
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnLogOff" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:text="L=0 Csend" android:textSize="10sp" android:textColor="@color/emerald" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnLogOn" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="L=1 Teljes" android:textSize="10sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnLogCompact" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="L=2 DISP" android:textSize="10sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                    </LinearLayout>
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnCalRead" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:text="CAL?" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnZero" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="ZERO" android:textSize="11sp" android:textColor="@color/sky" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnCalSave" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="SAVE" android:textSize="11sp" android:textColor="@color/emerald" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnCalDef" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="DEF" android:textSize="11sp" android:textColor="@color/amber" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvCalRaw"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnOtf0"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="OTF 0 (nyitva)"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="9dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnOtf"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="5dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="OTF (gyűrű)"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="9dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnDiag"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="0.85"
-                            android:layout_marginStart="5dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="DIAG"
-                            android:textSize="11sp"
-                            android:textColor="@color/sky"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="9dp" />
+                        android:background="@drawable/bg_input"
+                        android:padding="8dp"
+                        android:fontFamily="monospace"
+                        android:textColor="@color/sky"
+                        android:textSize="10sp"
+                        android:text="CAL: (nyomd meg a CAL? gombot)" />
+
+                    <!-- 3x3 nyers SET: mezok -->
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="C= Fény (83)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                            <EditText android:id="@+id/etCapCal" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="83" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                        </LinearLayout>
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="5dp" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="S= Spot (72)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                            <EditText android:id="@+id/etSelOff" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="72" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                        </LinearLayout>
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="5dp" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="O= Zár (10)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                            <EditText android:id="@+id/etEvOff" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="10" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                        </LinearLayout>
                     </LinearLayout>
 
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Z= D0 (3)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                            <EditText android:id="@+id/etDark0" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="3" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                        </LinearLayout>
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="5dp" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="D= D4 (4)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                            <EditText android:id="@+id/etDark4" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="4" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                        </LinearLayout>
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="5dp" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="T= Fix ms (50)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                            <EditText android:id="@+id/etCapMs" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="50" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="I= ISO (50)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                            <EditText android:id="@+id/etIsoCal" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="50" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                        </LinearLayout>
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="5dp" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="R= Rek (50)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                            <EditText android:id="@+id/etRekCal" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="50" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                        </LinearLayout>
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="5dp" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="F= Fény (50)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                            <EditText android:id="@+id/etFenyCal" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingStart="8dp" android:paddingEnd="8dp" android:inputType="number" android:text="50" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnCalApply"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="10dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="SET: Küldés és EEPROM mentés"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="@color/leica_red"
+                        app:cornerRadius="10dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- ================================================================ -->
+        <!-- SZERVIZ 2: VIZUALIS AP0..AP6 REKESZGORBE                         -->
+        <!-- ================================================================ -->
+        <ScrollView
+            android:id="@+id/panelSrvAp"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="10dp"
+            android:clipToPadding="false"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="MAGNES_3 REKESZGÖRBE (0 .. -6 FÉ)"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.06" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnApRead"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:minWidth="0dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="AP? Kiolvas"
+                        android:textSize="11sp"
+                        android:textColor="@color/text_primary"
+                        app:backgroundTint="@color/bg_card_alt"
+                        app:strokeColor="@color/stroke_subtle"
+                        app:strokeWidth="1dp"
+                        app:cornerRadius="8dp" />
+                </LinearLayout>
+
+                <hu.leicar4.bt.ApertureCurveView
+                    android:id="@+id/apertureCurveView"
+                    android:layout_width="match_parent"
+                    android:layout_height="155dp"
+                    android:layout_marginTop="8dp" />
+
+                <TextView
+                    android:id="@+id/tvApMsSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_input"
+                    android:padding="8dp"
+                    android:fontFamily="monospace"
+                    android:textColor="@color/amber"
+                    android:textSize="11sp"
+                    android:text="0:1.0ms  -1:9.0ms  -2:17.5ms  -3:32.0ms\n-4:40.25ms  -5:49.0ms  -6:57.75ms" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP0 (0)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                        <EditText android:id="@+id/etAp0" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="4" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP1 (-1)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                        <EditText android:id="@+id/etAp1" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="36" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP2 (-2)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                        <EditText android:id="@+id/etAp2" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="70" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP3 (-3)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                        <EditText android:id="@+id/etAp3" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="128" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP4 (-4)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                        <EditText android:id="@+id/etAp4" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="161" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP5 (-5)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                        <EditText android:id="@+id/etAp5" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="196" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="4dp" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AP6 (-6)" android:textColor="@color/text_secondary" android:textSize="10sp" />
+                        <EditText android:id="@+id/etAp6" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:gravity="center" android:inputType="number" android:text="231" android:textColor="@color/text_primary" android:textSize="12sp" android:fontFamily="monospace" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnApAutoFit"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Számít TEST-ből"
+                        android:textSize="11sp"
+                        android:textColor="@color/sky"
+                        app:backgroundTint="@color/bg_card_alt"
+                        app:strokeColor="@color/stroke_subtle"
+                        app:strokeWidth="1dp"
+                        app:cornerRadius="9dp" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnApSave"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="6dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="AP0..AP6 + SAVE"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:textColor="#FFFFFF"
+                        app:backgroundTint="@color/leica_red"
+                        app:cornerRadius="9dp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvApFitInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Tipp: futtasd az OTF/TEST fülön a TEST APERTURE tesztet, majd nyomd meg a Számít TEST-ből gombot."
+                    android:textColor="@color/text_muted"
+                    android:textSize="10sp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- ================================================================ -->
+        <!-- SZERVIZ 3: OTF / DIAG / SHU-SHM-APU / TEST VARAZSLO              -->
+        <!-- ================================================================ -->
+        <ScrollView
+            android:id="@+id/panelSrvDiag"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="10dp"
+            android:clipToPadding="false"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <!-- OTF & DIAG -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="OTF FILMSÍK, MECHANIKAI IDŐK ÉS DIAG" android:textColor="@color/text_secondary" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.06" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnOtf0" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:text="OTF 0" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnOtf" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="5dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="OTF" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnDiag" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="5dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="DIAG" android:textSize="11sp" android:textColor="@color/sky" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                    </LinearLayout>
                     <TextView
                         android:id="@+id/tvOtfDiag"
                         android:layout_width="match_parent"
@@ -1057,7 +1181,7 @@
                         android:text="PRE : -\nTIM : -\nFLM : -\nDIAG: -" />
                 </LinearLayout>
 
-                <!-- Egyedi zár / rekesz teszt (SHU / SHM / APU) -->
+                <!-- SHU / SHM / APU -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -1065,91 +1189,16 @@
                     android:background="@drawable/bg_card"
                     android:orientation="vertical"
                     android:padding="12dp">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="SZERVIZ EXPONÁLÁS (SHU / SHM / APU)"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.06" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-                        <EditText
-                            android:id="@+id/etServiceVal"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/bg_input"
-                            android:paddingStart="10dp"
-                            android:paddingEnd="10dp"
-                            android:hint="érték (pl. 1000 / 125 / OFF)"
-                            android:textColor="@color/text_primary"
-                            android:textColorHint="@color/text_muted"
-                            android:textSize="12sp"
-                            android:fontFamily="monospace"
-                            android:singleLine="true" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnShu"
-                            android:layout_width="wrap_content"
-                            android:layout_height="38dp"
-                            android:layout_marginStart="5dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:paddingStart="10dp"
-                            android:paddingEnd="10dp"
-                            android:text="SHU µs"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="8dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnShm"
-                            android:layout_width="wrap_content"
-                            android:layout_height="38dp"
-                            android:layout_marginStart="4dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:paddingStart="10dp"
-                            android:paddingEnd="10dp"
-                            android:text="SHM ms"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="8dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnApu"
-                            android:layout_width="wrap_content"
-                            android:layout_height="38dp"
-                            android:layout_marginStart="4dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:paddingStart="10dp"
-                            android:paddingEnd="10dp"
-                            android:text="APU"
-                            android:textSize="11sp"
-                            android:textColor="@color/amber"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="8dp" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SZERVIZ EXPONÁLÁS (SHU / SHM / APU)" android:textColor="@color/text_secondary" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.06" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
+                        <EditText android:id="@+id/etServiceVal" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:background="@drawable/bg_input" android:paddingStart="10dp" android:paddingEnd="10dp" android:hint="érték (pl. 1000 / 125 / OFF)" android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" android:textSize="12sp" android:fontFamily="monospace" android:singleLine="true" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnShu" android:layout_width="wrap_content" android:layout_height="38dp" android:layout_marginStart="5dp" android:insetTop="0dp" android:insetBottom="0dp" android:minWidth="0dp" android:paddingStart="9dp" android:paddingEnd="9dp" android:text="SHU" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnShm" android:layout_width="wrap_content" android:layout_height="38dp" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:minWidth="0dp" android:paddingStart="9dp" android:paddingEnd="9dp" android:text="SHM" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnApu" android:layout_width="wrap_content" android:layout_height="38dp" android:layout_marginStart="4dp" android:insetTop="0dp" android:insetBottom="0dp" android:minWidth="0dp" android:paddingStart="9dp" android:paddingEnd="9dp" android:text="APU" android:textSize="11sp" android:textColor="@color/amber" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Interaktiv TEST varazslo kartya -->
+                <!-- Interaktiv TEST varazslo -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -1157,275 +1206,83 @@
                     android:background="@drawable/bg_card"
                     android:orientation="vertical"
                     android:padding="12dp">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="INTERAKTÍV TEST MÓD (TÁRCSÁK / ZÁR / REKESZ)"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.06" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-                        <Spinner
-                            android:id="@+id/spTestBlock"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/bg_input" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnTestStart"
-                            android:layout_width="wrap_content"
-                            android:layout_height="38dp"
-                            android:layout_marginStart="8dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="Indít"
-                            android:textSize="12sp"
-                            android:textColor="#FFFFFF"
-                            app:backgroundTint="@color/leica_red"
-                            app:cornerRadius="8dp" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="INTERAKTÍV TEST MÓD" android:textColor="@color/text_secondary" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.06" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
+                        <Spinner android:id="@+id/spTestBlock" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:background="@drawable/bg_input" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnTestStart" android:layout_width="wrap_content" android:layout_height="38dp" android:layout_marginStart="8dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="Indít" android:textSize="12sp" android:textColor="#FFFFFF" app:backgroundTint="@color/leica_red" app:cornerRadius="8dp" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvTestPrompt"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:background="@drawable/bg_input"
-                        android:padding="8dp"
-                        android:fontFamily="monospace"
-                        android:textColor="@color/emerald"
-                        android:textSize="11sp"
-                        android:text="Teszt mód inaktív. Válassz blokkot és nyomd meg az Indít gombot." />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="horizontal">
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnTestOk"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1.2"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="OK"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:textColor="#FFFFFF"
-                            app:backgroundTint="@color/emerald"
-                            app:cornerRadius="8dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnTestSkip"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="5dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="SKIP"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="8dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnTestPrev"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="5dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="PREV"
-                            android:textSize="11sp"
-                            android:textColor="@color/text_primary"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="8dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnTestExit"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:layout_marginStart="5dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:text="EXIT"
-                            android:textSize="11sp"
-                            android:textColor="@color/led_red"
-                            app:backgroundTint="@color/bg_card_alt"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp"
-                            app:cornerRadius="8dp" />
+                    <TextView android:id="@+id/tvTestPrompt" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/bg_input" android:padding="8dp" android:fontFamily="monospace" android:textColor="@color/emerald" android:textSize="11sp" android:text="Teszt mód inaktív." />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnTestOk" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1.2" android:insetTop="0dp" android:insetBottom="0dp" android:text="OK" android:textSize="12sp" android:textStyle="bold" android:textColor="#FFFFFF" app:backgroundTint="@color/emerald" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnTestSkip" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="5dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="SKIP" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnTestPrev" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="5dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="PREV" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnTestExit" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:layout_marginStart="5dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="EXIT" android:textSize="11sp" android:textColor="@color/led_red" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
                     </LinearLayout>
                 </LinearLayout>
-
             </LinearLayout>
         </ScrollView>
 
         <!-- ================================================================ -->
-        <!-- 4. FUL: BLE ESZKOZOK ES GATT CSATORNAK                           -->
+        <!-- SZERVIZ 4: BLUETOOTH / GATT                                      -->
         <!-- ================================================================ -->
         <LinearLayout
-            android:id="@+id/panelGatt"
+            android:id="@+id/panelSrvBt"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:padding="10dp"
             android:visibility="gone">
 
-            <!-- Direkt MAC csatlakozas -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_card"
                 android:orientation="vertical"
                 android:padding="10dp">
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="DIREKT BLE CSATLAKOZÁS (MAC)"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="10sp"
-                    android:textStyle="bold"
-                    android:letterSpacing="0.06" />
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-                    <EditText
-                        android:id="@+id/etDirectMac"
-                        android:layout_width="0dp"
-                        android:layout_height="38dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_input"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp"
-                        android:hint="CB:3B:AA:E0:86:1D"
-                        android:textColor="@color/text_primary"
-                        android:textColorHint="@color/text_muted"
-                        android:fontFamily="monospace"
-                        android:textSize="13sp"
-                        android:singleLine="true" />
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnDirectConnect"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
-                        android:layout_marginStart="8dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:text="Csatlakoz"
-                        android:textSize="12sp"
-                        android:textColor="#FFFFFF"
-                        app:backgroundTint="@color/leica_red"
-                        app:cornerRadius="9dp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnScan" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:text="BLE Keresés" android:textSize="12sp" android:textColor="#FFFFFF" app:backgroundTint="@color/leica_red" app:cornerRadius="9dp" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnDisconnect" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="0.7" android:layout_marginStart="6dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="Bont" android:textSize="12sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="9dp" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnPing" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="0.7" android:layout_marginStart="6dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="PING" android:textSize="12sp" android:textColor="@color/emerald" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="9dp" />
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <EditText android:id="@+id/etDirectMac" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_input" android:paddingStart="10dp" android:paddingEnd="10dp" android:hint="MAC cím" android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" android:fontFamily="monospace" android:textSize="12sp" android:singleLine="true" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnDirectConnect" android:layout_width="wrap_content" android:layout_height="36dp" android:layout_marginStart="6dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="Csatlakoz" android:textSize="11sp" android:textColor="#FFFFFF" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal" android:gravity="center_vertical">
+                    <CheckBox android:id="@+id/cbAutoReconnect" android:layout_width="0dp" android:layout_height="30dp" android:layout_weight="1" android:checked="true" android:text="Auto újracsatlakozás induláskor" android:textColor="@color/text_secondary" android:textSize="11sp" />
+                    <TextView android:id="@+id/tvPingResult" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="PING: -" android:textColor="@color/emerald" android:textSize="11sp" android:fontFamily="monospace" />
                 </LinearLayout>
             </LinearLayout>
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="4dp"
-                android:text="TALÁLT BLE ESZKÖZÖK (érints a csatlakozáshoz)"
-                android:textColor="@color/text_secondary"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.06" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="4dp" android:text="TALÁLT BLE ESZKÖZÖK" android:textColor="@color/text_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <ListView android:id="@+id/lvDevices" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@drawable/bg_card" android:divider="@color/stroke_subtle" android:dividerHeight="1dp" android:padding="4dp" />
 
-            <ListView
-                android:id="@+id/lvDevices"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_card"
-                android:divider="@color/stroke_subtle"
-                android:dividerHeight="1dp"
-                android:padding="4dp" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="4dp" android:text="GATT CSATORNÁK (érintés = TX, hosszan = RX)" android:textColor="@color/text_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <ListView android:id="@+id/lvChars" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.85" android:background="@drawable/bg_card" android:divider="@color/stroke_subtle" android:dividerHeight="1dp" android:padding="4dp" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="4dp"
-                android:text="GATT CSATORNÁK (érints = TX, hosszan = RX)"
-                android:textColor="@color/text_secondary"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.06" />
-
-            <ListView
-                android:id="@+id/lvChars"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_card"
-                android:divider="@color/stroke_subtle"
-                android:dividerHeight="1dp"
-                android:padding="4dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-                <CheckBox
-                    android:id="@+id/cbWriteNoRsp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="Write No Rsp"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp" />
-                <TextView
-                    android:id="@+id/tvByteCounters"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="end"
-                    android:fontFamily="monospace"
-                    android:text="RX: 0 B | TX: 0 B"
-                    android:textColor="@color/emerald"
-                    android:textSize="11sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal" android:gravity="center_vertical">
+                <CheckBox android:id="@+id/cbWriteNoRsp" android:layout_width="wrap_content" android:layout_height="32dp" android:checked="true" android:text="Write No Rsp" android:textColor="@color/text_primary" android:textSize="11sp" />
+                <TextView android:id="@+id/tvByteCounters" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end" android:fontFamily="monospace" android:text="RX: 0 B | TX: 0 B" android:textColor="@color/emerald" android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
 
         <!-- ================================================================ -->
-        <!-- 5. FUL: TERMINAL                                                 -->
+        <!-- SZERVIZ 5: TERMINAL                                              -->
         <!-- ================================================================ -->
         <LinearLayout
-            android:id="@+id/panelTerm"
+            android:id="@+id/panelSrvTerm"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:padding="10dp"
             android:visibility="gone">
 
-            <!-- Gyors parancs sor -->
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:scrollbars="none"
-                android:paddingBottom="6dp">
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <com.google.android.material.button.MaterialButton android:id="@+id/btnQPing" android:layout_width="wrap_content" android:layout_height="32dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="PING" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="16dp" />
+            <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none" android:paddingBottom="6dp">
+                <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnQQ" android:layout_width="wrap_content" android:layout_height="32dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="Q" android:textSize="11sp" android:textColor="@color/emerald" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="16dp" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnQPing" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="5dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="PING" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="16dp" />
                     <com.google.android.material.button.MaterialButton android:id="@+id/btnQStat" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="5dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="STAT" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="16dp" />
                     <com.google.android.material.button.MaterialButton android:id="@+id/btnQCal" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="5dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="CAL?" android:textSize="11sp" android:textColor="@color/text_primary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="16dp" />
                     <com.google.android.material.button.MaterialButton android:id="@+id/btnQAs" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="5dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="AS" android:textSize="11sp" android:textColor="@color/sky" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="16dp" />
@@ -1435,200 +1292,82 @@
                 </LinearLayout>
             </HorizontalScrollView>
 
-            <!-- Vezerlo sor (HEX, EOL, Masolas, Torles) -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:paddingBottom="6dp">
-                <CheckBox
-                    android:id="@+id/cbHex"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:text="HEX"
-                    android:textColor="@color/text_primary"
-                    android:textSize="11sp" />
-                <Spinner
-                    android:id="@+id/spEol"
-                    android:layout_width="0dp"
-                    android:layout_height="34dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="4dp"
-                    android:background="@drawable/bg_input" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnTermCopy"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:layout_marginStart="6dp"
-                    android:minWidth="0dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:text="Másol"
-                    android:textSize="11sp"
-                    android:textColor="@color/emerald"
-                    app:backgroundTint="@color/bg_card_alt"
-                    app:strokeColor="@color/stroke_subtle"
-                    app:strokeWidth="1dp"
-                    app:cornerRadius="8dp" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnTermClear"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:layout_marginStart="4dp"
-                    android:minWidth="0dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:text="Töröl"
-                    android:textSize="11sp"
-                    android:textColor="@color/text_secondary"
-                    app:backgroundTint="@color/bg_card_alt"
-                    app:strokeColor="@color/stroke_subtle"
-                    app:strokeWidth="1dp"
-                    app:cornerRadius="8dp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingBottom="6dp">
+                <CheckBox android:id="@+id/cbHex" android:layout_width="wrap_content" android:layout_height="34dp" android:text="HEX" android:textColor="@color/text_primary" android:textSize="11sp" />
+                <Spinner android:id="@+id/spEol" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="4dp" android:background="@drawable/bg_input" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/btnTermCopy" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="6dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="Másol" android:textSize="11sp" android:textColor="@color/emerald" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/btnTermClear" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="4dp" android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:text="Töröl" android:textSize="11sp" android:textColor="@color/text_secondary" app:backgroundTint="@color/bg_card_alt" app:strokeColor="@color/stroke_subtle" app:strokeWidth="1dp" app:cornerRadius="8dp" />
             </LinearLayout>
 
-            <ScrollView
-                android:id="@+id/svTerm"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_input"
-                android:padding="8dp">
-                <TextView
-                    android:id="@+id/tvTerminal"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:textColor="#D1D5DB"
-                    android:textSize="11sp"
-                    android:textIsSelectable="true" />
+            <ScrollView android:id="@+id/svTerm" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@drawable/bg_input" android:padding="8dp">
+                <TextView android:id="@+id/tvTerminal" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="monospace" android:textColor="#D1D5DB" android:textSize="11sp" android:textIsSelectable="true" />
             </ScrollView>
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-                <EditText
-                    android:id="@+id/etCmd"
-                    android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_input"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:hint="Parancs (pl. AS 7, OTF 0, SET:C=83)"
-                    android:textColor="@color/text_primary"
-                    android:textColorHint="@color/text_muted"
-                    android:fontFamily="monospace"
-                    android:textSize="13sp"
-                    android:singleLine="true" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSend"
-                    android:layout_width="wrap_content"
-                    android:layout_height="42dp"
-                    android:layout_marginStart="6dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="Küld"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    app:backgroundTint="@color/leica_red"
-                    app:cornerRadius="9dp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
+                <EditText android:id="@+id/etCmd" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:background="@drawable/bg_input" android:paddingStart="10dp" android:paddingEnd="10dp" android:hint="Parancs (pl. Q, AS 7, OTF 0, ESP?)" android:textColor="@color/text_primary" android:textColorHint="@color/text_muted" android:fontFamily="monospace" android:textSize="13sp" android:singleLine="true" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/btnSend" android:layout_width="wrap_content" android:layout_height="42dp" android:layout_marginStart="6dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="Küld" android:textColor="#FFFFFF" android:textSize="12sp" app:backgroundTint="@color/leica_red" app:cornerRadius="9dp" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>
 
-    <!-- ALSO 5-FULES NAVIGACIOS SAV -->
+    <!-- ALSO 3-FULES NAPI NAVIGACIOS SAV (egysoros, soha nem torik meg!) -->
     <View
+        android:id="@+id/bottomDivider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="@color/stroke_subtle" />
 
     <LinearLayout
+        android:id="@+id/bottomNavBar"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="54dp"
         android:background="@color/bg_card"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="7dp"
+        android:paddingBottom="7dp">
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/tabMeter"
+            android:id="@+id/navViewfinder"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:text="Fénymérő"
-            android:textSize="11sp"
-            app:cornerRadius="10dp" />
+            android:singleLine="true"
+            android:text="Kereső"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            app:cornerRadius="11dp" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/tabCal"
+            android:id="@+id/navRoll"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="4dp"
+            android:layout_marginStart="8dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:text="Kalibr."
-            android:textSize="11sp"
-            app:cornerRadius="10dp" />
+            android:singleLine="true"
+            android:text="Tekercs"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            app:cornerRadius="11dp" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/tabSpec"
+            android:id="@+id/navColor"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="4dp"
+            android:layout_marginStart="8dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:text="Teszt/AS"
-            android:textSize="11sp"
-            app:cornerRadius="10dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/tabGatt"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0.85"
-            android:layout_marginStart="4dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:text="BT"
-            android:textSize="11sp"
-            app:cornerRadius="10dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/tabTerm"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_marginStart="4dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:text="Terminál"
-            android:textSize="11sp"
-            app:cornerRadius="10dp" />
+            android:singleLine="true"
+            android:text="Fény / Szín"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            app:cornerRadius="11dp" />
     </LinearLayout>
 
 </LinearLayout>
