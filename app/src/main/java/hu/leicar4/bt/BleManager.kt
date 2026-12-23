@@ -61,6 +61,8 @@ class BleManager(
     private var bleScanning = false
     private var servicesRequested = false
 
+    var isConnected: Boolean = false
+        private set
     var rxChar: BluetoothGattCharacteristic? = null
     var txChar: BluetoothGattCharacteristic? = null
     var useWriteNoResponse = true
@@ -141,7 +143,7 @@ class BleManager(
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                 .build()
             scanner.startScan(null, settings, bleScanCb)
-            onSysLog("Tiszta BLE keresés indítva (10s)...")
+            onSysLog("BLE keresés indítva (10s)...")
             mainHandler.removeCallbacks(stopScanRunnable)
             mainHandler.postDelayed(stopScanRunnable, durationMs)
         } catch (e: Exception) {
@@ -186,7 +188,7 @@ class BleManager(
         disconnect()
         servicesRequested = false
         val label = device.name ?: device.address
-        onState("BLE csatlakozás: $label...", false)
+        onState("Csatlakozás: $label...", false)
         onSysLog("BLE GATT csatlakozás: $label [${device.address}]")
         gatt = device.connectGatt(context, false, gattCb, BluetoothDevice.TRANSPORT_LE)
     }
@@ -194,6 +196,7 @@ class BleManager(
     fun disconnect() {
         mainHandler.removeCallbacks(mtuFallbackRunnable)
         servicesRequested = false
+        isConnected = false
         rxChar = null
         txChar = null
         mtuPayload = 20
@@ -286,8 +289,9 @@ class BleManager(
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             mainHandler.post {
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
+                    isConnected = true
                     val label = g.device.name ?: g.device.address
-                    onState("BLE: $label", true)
+                    onState(label, true)
                     onSysLog("GATT csatlakozva (status=$status), MTU kérés...")
                     servicesRequested = false
                     mainHandler.removeCallbacks(mtuFallbackRunnable)
@@ -300,7 +304,8 @@ class BleManager(
                 } else {
                     mainHandler.removeCallbacks(mtuFallbackRunnable)
                     servicesRequested = false
-                    onState("Kapcsolat bontva (status=$status)", false)
+                    isConnected = false
+                    onState("Kapcsolat bontva ($status)", false)
                     onSysLog("BLE kapcsolat bontva (status=$status)")
                     rxChar = null
                     txChar = null
@@ -331,12 +336,13 @@ class BleManager(
                 }
             }
 
-            // Pontos Feasycom FSC-BT630 prioritas: 0xFFF0 szolgaltatas -> 0xFFF1 (Notify), 0xFFF2 (Write/WNR)
+            // Prioritas: FSC-BT630/ESP32 (FFF0->FFF1/FFF2) > HM10/AC6328 (FFE1) > NUS (6E40) > barmelyik
             val autoRx = found.firstOrNull {
                 it.serviceUuid.toString().contains("fff0", true) &&
                     it.charUuid.toString().contains("fff1", true) && it.canNotify
             } ?: found.firstOrNull { it.charUuid.toString().contains("fff1", true) && it.canNotify }
                 ?: found.firstOrNull { it.charUuid.toString().contains("ffe1", true) && it.canNotify }
+                ?: found.firstOrNull { it.charUuid.toString().contains("6e400003", true) && it.canNotify }
                 ?: found.firstOrNull { it.canNotify || it.canIndicate }
 
             val autoTx = found.firstOrNull {
@@ -344,6 +350,7 @@ class BleManager(
                     it.charUuid.toString().contains("fff2", true) && (it.canWriteNoRsp || it.canWrite)
             } ?: found.firstOrNull { it.charUuid.toString().contains("fff2", true) && (it.canWriteNoRsp || it.canWrite) }
                 ?: found.firstOrNull { it.charUuid.toString().contains("ffe1", true) && (it.canWriteNoRsp || it.canWrite) }
+                ?: found.firstOrNull { it.charUuid.toString().contains("6e400002", true) && (it.canWriteNoRsp || it.canWrite) }
                 ?: found.firstOrNull { it.canWriteNoRsp || it.canWrite }
 
             mainHandler.post {
