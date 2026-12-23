@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.LeicaR4" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">#100F0E</item>
+        <item name="android:statusBarColor">#100F0E</item>
+        <item name="android:navigationBarColor">#171513</item>
+    </style>
+</resources>
